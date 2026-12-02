@@ -223,6 +223,23 @@ label.chk { display: flex; gap: 8px; align-items: center; font-size: 14px; color
 .askdlg input { width: 100%; margin-bottom: 14px; }
 .askdlg .row { display: flex; gap: 10px; justify-content: flex-end; }
 .askdlg::backdrop { background: #0008; }
+.setdlg { display: none; }
+.setdlg[open] { display: grid; gap: 10px; }
+.setdlg h2, #fbDlg h2 { margin: 0 0 4px; }
+.setdlg .ctl { display: grid; grid-template-columns: 60px minmax(0, 1fr) 60px; gap: 10px; align-items: center; }
+.setdlg .status, #fbDlg .status { margin: 0; }
+#fbDlg { width: min(560px, 94vw); }
+#fbDlg textarea { width: 100%; box-sizing: border-box; font: 14px/1.4 var(--body); background: var(--night); color: var(--ink); border: 1px solid var(--rule); border-radius: 8px; padding: 10px; margin: 10px 0; }
+.fb-info { font: 11px/1.4 "IBM Plex Mono", monospace; color: var(--muted); white-space: pre-wrap; margin: 0 0 14px; }
+.update-bar.warn-bar { background: #3a2a10; border-bottom: 1px solid #e0a84a; color: var(--ink); font-size: 14px; }
+.warn-bar b { color: #f0b85a; }
+.setdlg label.chk { display: flex; justify-content: flex-start; gap: 10px; font-size: 14px; color: var(--ink); }
+.setdlg label.chk input { width: auto; margin: 0; }
+/* DSP meter: in the top panel, green to red as the DSP fills (red from 80%) */
+.dsp-big { margin-left: auto; display: flex; gap: 10px; align-items: center; font: 600 13px "IBM Plex Mono", monospace; color: var(--ink); }
+.dsp-big i { display: block; width: clamp(120px, 16vw, 220px); height: 14px; border-radius: 7px; background: var(--rule); overflow: hidden; }
+.dsp-big i b { display: block; height: 100%; width: 0; background: var(--dspc, #4cc38a); transition: width 200ms, background 200ms; }
+.dsp-big span { min-width: 92px; color: var(--dspc, var(--ink)); }
 .modeldlg::backdrop { background: #0008; }
 .modeldlg h2 { margin: 0 0 2px; font-size: 20px; }
 .modeldlg input[type=search] { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--rule); background: var(--night); color: var(--ink); font: 400 15px var(--body); }
@@ -309,6 +326,7 @@ kbd { font: 12px var(--mono); border: 1px solid var(--rule); border-bottom-width
 <body>
 <nav class="neon-nav" aria-label="Pages"><div class="in"><a class="neon-logo" href="https://tavishrox.github.io/pod-go-nam-lite/web/pod-go/">ToneShift</a><div class="links"><a href="https://tavishrox.github.io/pod-go-nam-lite/web/pod-go/">NAM for POD Go</a><a href="https://tavishrox.github.io/pod-go-nam-lite/web/pod-go/converter.html">Converter</a><a href="../">About MORF-X</a><a href="index.html" aria-current="page">MORF-X</a><a href="https://github.com/tavishrox/morf-x">GitHub</a></div></div></nav>
 <div class="update-bar" id="updBar" hidden><span id="updText"></span><a id="updGet" class="btn" href="#" target="_blank" rel="noopener">Get it</a><button id="updX" class="ghost" type="button" aria-label="Hide">✕</button></div>
+<div class="update-bar warn-bar" id="warnBar" hidden><span id="warnText"></span><button class="ghost small" id="warnFb" type="button">Send feedback</button><button class="ghost small" id="warnOk" type="button">OK</button></div>
 <div class="wrap">
   <header class="topbar">
     <div class="brand">
@@ -316,6 +334,8 @@ kbd { font: 12px var(--mono); border: 1px solid var(--rule); border-bottom-width
       <p class="morfx-tag"><span>Find <em>your</em> tone</span></p>
     </div>
     <div class="actions">
+      <button class="ghost" id="setBtn" type="button" title="Settings">Settings</button>
+      <button class="ghost" id="fbBtn" type="button" title="Tell ToneShift what works, what doesn't, and ideas">Feedback</button>
       <details class="menu">
         <summary class="btn ghost">About</summary>
         <div class="menu-body">
@@ -356,13 +376,14 @@ kbd { font: 12px var(--mono); border: 1px solid var(--rule); border-bottom-width
         <button id="saveAsBtn" class="ghost" hidden>Save as…</button>
         <button id="restore" class="ghost" hidden>Put the block back as it was</button>
         <button id="refresh" class="ghost" hidden>Refresh blocks</button>
+        <span class="dsp-big" id="dspMeter" hidden title="The preset's DSP use, as the unit reports it"><i><b></b></i><span></span></span>
       </div>
       <p class="status" id="conn">Not connected: the pad runs as a simulation.</p>
     </div>
   </section>
 
   <section class="panel flowpanel" id="flowPanel" hidden>
-    <div class="panel-head"><h2>Signal flow</h2><span class="flow-tools"><span class="dsp" id="dspMeter" hidden><i><b></b></i><span></span></span><span class="status" id="flowHint">Click a block to work on it · double-click to turn it on/off · drag to move it (and the split/merge)</span><button type="button" class="ghost small" id="flowToggle">Hide</button></span></div>
+    <div class="panel-head"><h2>Signal flow</h2><span class="flow-tools"><span class="status" id="flowHint">Click a block to work on it · double-click to turn it on/off · drag to move it (and the split/merge)</span><button type="button" class="ghost small" id="flowToggle">Hide</button></span></div>
     <div class="flow" id="flow"></div>
     <div class="flow-actions" id="flowActions" hidden>
       <span class="fa-what" id="faWhat"></span>
@@ -385,6 +406,24 @@ kbd { font: 12px var(--mono); border: 1px solid var(--rule); border-bottom-width
     <div class="row"><button class="ghost" id="mdCancel" type="button">Cancel</button></div>
   </dialog>
 
+  <dialog id="setDlg" class="savedlg askdlg setdlg">
+    <h2>Settings</h2>
+    <div class="group">XY pad</div>
+    <div class="ctl"><span>Glide</span><input type="range" id="glide" min="0" max="1000" step="10" value="100"><output id="glideOut"></output></div>
+    <p class="status">How long the block takes to follow the pad: 0 jumps straight there, 1 s sweeps slowly.</p>
+    <label class="chk"><input type="checkbox" id="spring"> Return to centre on release</label>
+    <label class="chk"><input type="checkbox" id="snap"> Snap to nearest tone on release</label>
+    <label class="chk"><input type="checkbox" id="showPos"> Show the pad's position under it</label>
+    <p class="status">Kept on this computer.</p>
+    <div class="row"><button id="setClose" type="button">Done</button></div>
+  </dialog>
+  <dialog id="fbDlg" class="savedlg askdlg">
+    <h2>Feedback</h2>
+    <p class="status">What works, what doesn't, ideas: it goes to ToneShift by email. The details below help with bugs; nothing else is sent.</p>
+    <textarea id="fbText" rows="6" placeholder="What happened, or what would you like?"></textarea>
+    <pre class="fb-info" id="fbInfo"></pre>
+    <div class="row"><button class="ghost" id="fbClose" type="button">Close</button><button class="ghost" id="fbCopy" type="button">Copy</button><a class="btn" id="fbMail" href="#">Email it</a></div>
+  </dialog>
   <dialog id="askDlg" class="savedlg askdlg">
     <p id="askMsg"></p>
     <input type="text" id="askText" autocomplete="off" hidden>
@@ -406,12 +445,7 @@ kbd { font: 12px var(--mono); border: 1px solid var(--rule); border-bottom-width
         </div>
       </div>
       <div class="padctl">
-        <div class="readout"><span id="posOut">x 0.00 · y 0.00</span><span id="tgtOut">target 0.00, 0.00</span></div>
-        <div class="ctl"><span>Glide</span><input type="range" id="glide" min="0" max="1000" step="10" value="100"><output id="glideOut"></output></div>
-        <div class="row">
-          <label class="chk"><input type="checkbox" id="spring"> Return to centre on release</label>
-          <label class="chk"><input type="checkbox" id="snap"> Snap to nearest tone on release</label>
-        </div>
+        <div class="readout" id="readout" hidden><span id="posOut">x 0.00 · y 0.00</span><span id="tgtOut">target 0.00, 0.00</span></div>
       </div>
     </section>
 
@@ -744,7 +778,25 @@ const pos = { x: 0, y: 0 }, tgt = { x: 0, y: 0 };
 let dragging = false;
 const glide = document.getElementById('glide'), glideOut = document.getElementById('glideOut');
 const showGlide = () => glideOut.textContent = (glide.value / 1000).toFixed(2) + ' s';
-glide.oninput = showGlide; showGlide();
+// settings: kept on this computer
+const SETK = 'morfx-settings';
+function saveSettings() {
+  try { localStorage.setItem(SETK, JSON.stringify({ glide: +glide.value, spring: document.getElementById('spring').checked,
+    snap: document.getElementById('snap').checked, showPos: document.getElementById('showPos').checked })); } catch (e) {}
+  document.getElementById('readout').hidden = !document.getElementById('showPos').checked;
+}
+try {
+  const st = JSON.parse(localStorage.getItem(SETK) || '{}');
+  if (typeof st.glide === 'number') glide.value = st.glide;
+  ['spring', 'snap', 'showPos'].forEach(k => { if (typeof st[k] === 'boolean') document.getElementById(k).checked = st[k]; });
+} catch (e) {}
+document.getElementById('readout').hidden = !document.getElementById('showPos').checked;
+glide.oninput = () => { showGlide(); saveSettings(); }; showGlide();
+['spring', 'snap', 'showPos'].forEach(k => document.getElementById(k).onchange = saveSettings);
+document.getElementById('spring').addEventListener('change', e => { if (e.target.checked) { document.getElementById('snap').checked = false; saveSettings(); } });
+document.getElementById('snap').addEventListener('change', e => { if (e.target.checked) { document.getElementById('spring').checked = false; saveSettings(); } });
+document.getElementById('setBtn').onclick = () => document.getElementById('setDlg').showModal();
+document.getElementById('setClose').onclick = () => document.getElementById('setDlg').close();
 
 // ---- canvas ----
 const pad = document.getElementById('pad'), cv = document.getElementById('cv'), ctx = cv.getContext('2d');
@@ -1153,6 +1205,47 @@ document.addEventListener('click', e => {
   document.querySelectorAll('details.menu[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; });
 });
 if (/[?&]app=1/.test(location.search)) document.documentElement.classList.add('in-app');
+// ---- feedback: an email to ToneShift with the details that help (version, unit, firmware); nothing sent by itself
+const FB_TO = 'toneshift@gmail.com';
+function fbInfo() {
+  const ver = (document.getElementById('verText').textContent || '').replace(/^MORF-X\s*/, '') || 'web';
+  return [`MORF-X ${document.documentElement.classList.contains('in-app') ? 'app ' + ver : 'web page'}`,
+    `Device: ${pg && pg.device ? pg.device.name + (pg.device.untested ? ' (untested)' : '') : 'not connected'}`,
+    fw ? `Firmware: ${fw.version} (${fw.build || '?'})${namFw() ? ', NAM' : ''}` : null,
+    `System: ${navigator.platform || ''} · ${navigator.userAgent.match(/(Chrome|Edg|Electron)\/[\d.]+/g)?.join(' ') || ''}`].filter(Boolean).join('\n');
+}
+function fbUpdate() {
+  const info = fbInfo(), body = document.getElementById('fbText').value + '\n\n--\n' + info;
+  document.getElementById('fbInfo').textContent = info;
+  document.getElementById('fbMail').href = `mailto:${FB_TO}?subject=${encodeURIComponent('MORF-X feedback' + (pg && pg.device ? ' (' + pg.device.name + ')' : ''))}&body=${encodeURIComponent(body)}`;
+}
+function openFeedback(start) {
+  if (start && !document.getElementById('fbText').value) document.getElementById('fbText').value = start;
+  fbUpdate(); document.getElementById('fbDlg').showModal();
+}
+document.getElementById('fbBtn').onclick = () => openFeedback();
+document.getElementById('fbText').oninput = fbUpdate;
+document.getElementById('fbClose').onclick = () => document.getElementById('fbDlg').close();
+document.getElementById('fbCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText(document.getElementById('fbText').value + '\n\n--\n' + fbInfo()); document.getElementById('fbCopy').textContent = 'Copied'; }
+  catch (e) { document.getElementById('fbCopy').textContent = "Couldn't copy"; }
+  setTimeout(() => document.getElementById('fbCopy').textContent = 'Copy', 1500);
+};
+document.getElementById('fbMail').addEventListener('click', () => setTimeout(() => document.getElementById('fbDlg').close(), 300));
+// ---- a unit MORF-X hasn't been tested on: say so on connect (once per unit, until a new MORF-X)
+// Tested by ToneShift: POD Go and HX Effects (everything); the others run the pad, block editing stays off.
+function warnUntested() {
+  const bar = document.getElementById('warnBar'), d = pg && pg.device; if (!d) { bar.hidden = true; return; }
+  let msg = '';
+  if (d.untested) msg = `<b>Not tested on a ${escapeHtml(d.name)} yet.</b> MORF-X should work, but ToneShift hasn't tried it on one: back up presets you care about, and please send feedback either way.`;
+  else if (!canEditBlocks() && catalog) msg = `<b>Block editing isn't tested on the ${escapeHtml(d.name)} yet</b>, so it's off: the pad and knobs work. Tell ToneShift if you'd like to help test it.`;
+  const key = 'morfx-warned-' + d.name + '-' + ((document.getElementById('verText').textContent || '').trim());
+  let seen = false; try { seen = localStorage.getItem(key) === '1'; } catch (e) {}
+  if (!msg || seen) { bar.hidden = true; return; }
+  document.getElementById('warnText').innerHTML = msg; bar.hidden = false;
+  document.getElementById('warnOk').onclick = () => { bar.hidden = true; try { localStorage.setItem(key, '1'); } catch (e) {} };
+  document.getElementById('warnFb').onclick = () => openFeedback(`Using MORF-X on a ${d.name}: `);
+}
 // ---- desktop app: is there a newer MORF-X? (the app answers /__update from GitHub's latest release) ----
 async function checkUpdate(manual) {
   const btn = document.getElementById('updBtn'), ver = document.getElementById('verText');
@@ -1744,7 +1837,10 @@ async function refreshDsp() {
   if (!canEditBlocks()) { el.hidden = true; dspNow = null; return; }
   try { const d = await q(() => pg.dspLoad()); dspNow = d ? d[0] : null; } catch (e) { dspNow = null; }
   if (dspNow === null) { el.hidden = true; return; }
-  el.hidden = false; el.classList.toggle('high', dspNow > 90);
+  el.hidden = false;
+  // green up to 50%, through amber, red from 80% (near 100% the unit refuses more blocks)
+  const t = Math.max(0, Math.min(1, (dspNow - 50) / 30));
+  el.style.setProperty('--dspc', `hsl(${Math.round(140 - 140 * t)} 70% 55%)`);
   el.querySelector('b').style.width = Math.min(100, dspNow) + '%';
   el.querySelector('span').textContent = `DSP ${dspNow.toFixed(1)}%`;
 }
@@ -1935,7 +2031,7 @@ function afterDisconnect() {
   document.getElementById('refresh').hidden = true;
   plField.hidden = true;
   document.getElementById('unitPic').hidden = true;
-  fw = null; namSeen = false; irs = null; document.getElementById('unitFw').hidden = true;
+  fw = null; namSeen = false; irs = null; document.getElementById('unitFw').hidden = true; document.getElementById('warnBar').hidden = true;
   document.getElementById('restore').hidden = true; document.getElementById('grab').hidden = true;
   fillPicker(cur && cur.id);
 }
@@ -1959,6 +2055,7 @@ document.getElementById('connect').onclick = async () => {
       document.getElementById('unitPic').hidden = false;
     }
     try { fw = await pg.firmware(); } catch (e) { fw = null; console.debug('firmware read', e); }
+    warnUntested();
     await scan();
     await plInit();
   } catch (e) {
