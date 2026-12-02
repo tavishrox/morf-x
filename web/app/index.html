@@ -643,7 +643,7 @@ function namTitle() {                              // the chip shows the capture
   const sp = cur.namK.Model, v = manual.Model !== undefined ? manual.Model : cur.live.values[cur.live.index.Model];
   if (!sp || v === undefined) return;
   const slot = sp.slot(v), nm = capName(slot);
-  document.getElementById('lcdChip').textContent = `NAM A2 Lite · ${slot}${nm ? ' ' + nm : irs ? ' (empty slot)' : ''}`;
+  document.getElementById('lcdChip').textContent = `NAM A2 Lite · ${slot}${nm ? ' ' + nm : irs && irs.length ? ' (empty slot)' : ''}`;
 }
 const irDlg = document.getElementById('irDlg');
 { const chip = document.getElementById('lcdChip');
@@ -660,10 +660,13 @@ function renderIrs() {
   const n = 'Model', sp = cur.namK[n]; if (!sp) return;
   const now = sp.slot(manual[n] !== undefined ? manual[n] : cur.live.values[cur.live.index[n]]);
   const t = document.getElementById('irSearch').value.trim().toLowerCase();
-  const list = (irs || []).filter(r => r.name && (!t || r.name.toLowerCase().includes(t) || String(r.slot) === t));
-  document.getElementById('irList').innerHTML = list.length ? list.map(r =>
-    `<button type="button" class="ghost${r.slot === now ? ' cur' : ''}" data-slot="${r.slot}">${escapeHtml(r.name)}<small>IR ${r.slot}${r.slot === now ? ' · playing' : ''}${/^nam/i.test(r.name) ? '' : ''}</small></button>`).join('')
-    : `<p class="status">${irs && irs.length ? 'No captures match.' : 'No IRs on the unit, or it couldn\'t list them.'}</p>`;
+  const named = !!(irs && irs.length);              // the unit listed its IRs; if not (POD Go so far), slots by number
+  const all = named ? irs : Array.from({ length: 128 }, (_, i) => ({ slot: i + 1, name: '' }));
+  const list = all.filter(r => (named ? r.name : true) && (!t || (r.name || '').toLowerCase().includes(t) || String(r.slot) === t));
+  document.getElementById('irList').innerHTML = (named ? '' : `<p class="status">The ${escapeHtml(pg && pg.device ? pg.device.name : 'unit')} didn't give its IR names: pick the slot number your capture is in.</p>`) +
+    (list.length ? list.map(r =>
+      `<button type="button" class="ghost${r.slot === now ? ' cur' : ''}" data-slot="${r.slot}">${escapeHtml(r.name || 'IR ' + r.slot)}<small>${r.name ? 'IR ' + r.slot : ''}${r.slot === now ? (r.name ? ' · ' : '') + 'playing' : ''}</small></button>`).join('')
+      : '<p class="status">No captures match.</p>');
 }
 document.getElementById('irSearch').oninput = renderIrs;
 document.getElementById('irList').addEventListener('click', e => {
