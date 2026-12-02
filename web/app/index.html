@@ -236,6 +236,8 @@ label.chk { display: flex; gap: 8px; align-items: center; font-size: 14px; color
 .fav b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fav button, .fav small { white-space: nowrap; flex: none; }
 .fav .x { padding: 4px 9px; }
+.fav-row { display: flex; gap: 8px; align-items: center; }
+.fav-row .sp { flex: 1; }
 .setdlg { display: none; }
 .setdlg[open] { display: grid; gap: 10px; }
 .setdlg h2, #fbDlg h2 { margin: 0 0 4px; }
@@ -445,7 +447,8 @@ kbd { font: 12px var(--mono); border: 1px solid var(--rule); border-bottom-width
     <p class="status" id="favHint"></p>
     <div class="fav-save"><input type="text" id="favName" maxlength="32" placeholder="Name, e.g. Edge of breakup"><button id="favSave" type="button">Save as favourite</button></div>
     <div class="fav-list" id="favList"></div>
-    <div class="row"><button class="ghost" id="favClose" type="button">Close</button></div>
+    <div class="row fav-row"><button class="ghost" id="favImport" type="button" title="Add favourites from a file (a favourites file or a My tones file)">Import…</button><button class="ghost" id="favExport" type="button" title="Save all your favourites, every model, to a file">Export all…</button><span class="sp"></span><button class="ghost" id="favClose" type="button">Close</button></div>
+    <input type="file" id="favFile" accept=".json,application/json" hidden>
   </dialog>
   <dialog id="askDlg" class="savedlg askdlg">
     <p id="askMsg"></p>
@@ -1394,6 +1397,45 @@ document.getElementById('favList').addEventListener('click', async e => {
     saveFaves(); renderFaves();
   }
 });
+// favourites to and from a file: export writes every model's favourites; import takes a favourites file or a My
+// tones file and adds what's new (a favourite with a name already used for that model, but other settings, comes in
+// as "name (imported)")
+const FAV_KIND = 'morf-x-favourites';
+document.getElementById('favExport').onclick = () => {
+  const n = Object.values(faves).reduce((a, l) => a + l.length, 0);
+  if (!n) { document.getElementById('favHint').textContent = 'No favourites to export yet.'; return; }
+  const data = JSON.stringify({ kind: FAV_KIND, version: 1, saved: new Date().toISOString(), favourites: faves }, null, 2);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+  a.download = 'morf-x-favourites.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  document.getElementById('favHint').textContent = `Exported ${n} favourite${n === 1 ? '' : 's'} (all models) to morf-x-favourites.json.`;
+};
+const favFile = document.getElementById('favFile');
+document.getElementById('favImport').onclick = () => favFile.click();
+favFile.onchange = async () => {
+  const f = favFile.files[0]; favFile.value = ''; if (!f) return;
+  let d = null; try { d = JSON.parse(await f.text()); } catch (e) {}
+  const src = d && (d.kind === FAV_KIND || d.kind === MY_KIND) && d.favourites && typeof d.favourites === 'object' ? d.favourites : null;
+  if (!src) { document.getElementById('favHint').textContent = `${f.name} has no favourites in it (use a favourites file or a My tones file).`; return; }
+  let added = 0, same = 0;
+  Object.entries(src).forEach(([id, list]) => {
+    if (!Array.isArray(list)) return;
+    faves[id] = faves[id] || [];
+    list.forEach(fv => {
+      if (!fv || !fv.name || !fv.values || typeof fv.values !== 'object') return;
+      const old = faves[id].find(g => g.name === fv.name);
+      if (old && JSON.stringify(old.values) === JSON.stringify(fv.values)) { same++; return; }
+      let name = fv.name; if (old) { name = fv.name + ' (imported)'; let i = 2; while (faves[id].some(g => g.name === name)) name = `${fv.name} (imported ${i++})`; }
+      faves[id].push({ name, values: fv.values, at: fv.at || new Date().toISOString() }); added++;
+    });
+    if (!faves[id].length) delete faves[id];
+  });
+  await saveFaves(); renderFaves();
+  const here = (src[cur.id] || []).length;
+  document.getElementById('favHint').textContent = `Imported ${added} favourite${added === 1 ? '' : 's'}` + (same ? `; ${same} you already had` : '') +
+    `. ${here ? here + ' of them for this model.' : 'None for this model: they show when you pick their model.'}`;
+};
 document.getElementById('favList').addEventListener('change', e => {
   const sp = e.target.closest('[data-spot]'); if (!sp || sp.value === '') return;
   const f = (faves[cur.id] || [])[+sp.dataset.spot], k = +sp.value, key = KEYS[k]; if (!f) return;
