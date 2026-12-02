@@ -185,6 +185,21 @@ label.chk { display: flex; gap: 8px; align-items: center; font-size: 14px; color
 .params { display: grid; gap: 7px; }
 .p { display: grid; grid-template-columns: 92px minmax(0, 1fr) 44px; gap: 8px; align-items: center; font-size: 14px; }
 .p .bar i { background: var(--accent); }
+/* signal flow: each path's blocks in order */
+.flow { display: grid; gap: 8px; }
+.flow-row { display: grid; grid-template-columns: 26px repeat(var(--n), minmax(0, 1fr)); gap: 4px; align-items: stretch; }
+.flow-row .lab { font: 600 11px/1 "IBM Plex Mono", monospace; color: var(--muted); align-self: center; }
+.fb { min-height: 38px; border-radius: 6px; border: 1px solid var(--rule); background: var(--night); color: var(--ink); padding: 3px 4px;
+  font: 600 10.5px/1.15 "Roboto Condensed", "Arial Narrow", sans-serif; text-align: center; overflow: hidden; display: grid; place-items: center;
+  word-break: break-word; cursor: pointer; }
+.fb.empty { cursor: default; border-style: dashed; opacity: 0.35; }
+.fb.off { opacity: 0.45; }
+.fb.nopad { cursor: default; }
+.fb.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 12px #5fe0db44; color: var(--accent); }
+.fb:not(.empty):not(.nopad):hover { border-color: var(--accent); }
+.lcd .p:not(.empty) { cursor: ns-resize; touch-action: none; user-select: none; }
+.lcd .p.kbool { cursor: pointer; }
+.lcd .p.manual b { color: var(--pink, #ec7bb6); }
 /* POD Go-style screen: the block's knobs five to a page, as on the unit's five knobs */
 .lcd { background: var(--night); border-radius: 6px; border: 1px solid var(--rule); box-shadow: inset 0 0 0 3px #0a0816, 0 1px 0 #ffffff0d;
   padding: 10px 10px 12px; font-family: "Roboto Condensed", "Arial Narrow", sans-serif; color: var(--ink); }
@@ -301,6 +316,10 @@ kbd { font: 12px var(--mono); border: 1px solid var(--rule); border-bottom-width
     </section>
 
     <div class="side">
+      <section class="panel flowpanel" id="flowPanel" hidden>
+        <div class="panel-head"><h2>Signal flow</h2><span class="status" id="flowHint">Click a block to work on it</span></div>
+        <div class="flow" id="flow"></div>
+      </section>
       <section class="panel">
         <h2>Blend</h2>
         <div class="weights" id="weights"></div>
@@ -311,6 +330,7 @@ kbd { font: 12px var(--mono); border: 1px solid var(--rule); border-bottom-width
           <div class="lcd-head"><span class="lcd-chip" id="lcdChip">Block</span><span class="lcd-page" id="lcdPage"></span></div>
           <div class="params" id="params"></div>
         </div>
+        <p class="status knob-hint">Drag a knob up or down, double-click to type a value, click a switch to flip it. The pad takes over again when you move it.</p>
         <p class="status" id="sendStat" hidden>Simulated: <b>0</b> msg/s · last: —</p>
       </section>
     </div>
@@ -495,8 +515,8 @@ function useSet(id, label, live) {
   cur.names = Object.keys(set.params).filter(n => behaviour(set, n) !== 'exclude' && (!live || live.index[n] !== undefined));
   cur.kinds = Object.fromEntries(cur.names.map(n => [n, kindOf(set, n)]));
   cur.ranges = Object.fromEntries(cur.names.map(n => [n, range(set, n)]));
-  lastSent = {}; armed = false;
-  buildField(); buildPanels(); renderTabs(); renderEdit();
+  lastSent = {}; armed = false; manual = {}; manualQ = {}; shown = {};
+  buildField(); buildPanels(); renderTabs(); renderEdit(); renderFlow();
 }
 function setFromBlock(live) {   // no tones yet: all five start as the block is now
   const set = { modelName: live.label, params: {}, regions: {} };
@@ -603,7 +623,10 @@ function draw() {
 }
 
 // ---- input ----
-function arm() { armed = true; unitMsg = ''; }
+function arm() {
+  armed = true; unitMsg = '';
+  if (Object.keys(manual).length) { manual = {}; Object.values(pRows).forEach(r => r.el.classList.remove('manual')); }
+}
 function setTargetFromEvent(e) { const r = pad.getBoundingClientRect(); [tgt.x, tgt.y] = fromPx(e.clientX - r.left, e.clientY - r.top); }
 pad.addEventListener('pointerdown', e => { arm(); dragging = true; pad.setPointerCapture(e.pointerId); setTargetFromEvent(e); pad.focus(); });
 pad.addEventListener('pointermove', e => { if (dragging) setTargetFromEvent(e); });
@@ -673,10 +696,80 @@ function buildPanels() {
     const n = show[i], d = document.createElement('div'); d.className = 'p' + (n ? '' : ' empty');
     d.innerHTML = KNOB + `<b></b><span>${n ? escapeHtml(n) : ''}</span>`;
     pEl.appendChild(d);
-    if (n) pRows[n] = { arc: d.querySelector('.val'), out: d.querySelector('b') };
+    if (n) { pRows[n] = { el: d, arc: d.querySelector('.val'), out: d.querySelector('b') }; knobInput(d, n); }
   }
   const pages = Math.ceil(show.length / 5);
   document.getElementById('lcdPage').textContent = pages > 1 ? `${pages} pages` : '';
+}
+// ---- turning the knobs yourself: the value goes to the unit (connected) and stays until the pad moves again ----
+let manual = {}, shown = {}, manualQ = {}, manualBusy = false;
+function knobStep(n) {
+  const k = cur.kinds[n], [lo, hi] = cur.ranges[n];
+  return k === 'unit' ? 0.005 : Math.max(hi - lo, Math.abs(hi) * 0.5, 1) * 0.005;
+}
+function clampVal(n, v) {
+  const k = cur.kinds[n];
+  if (k === 'unit') return Math.max(0, Math.min(1, v));
+  if (k === 'int') return Math.max(0, Math.round(v));
+  return v;
+}
+function setManual(n, v) {
+  manual[n] = v; armed = false;
+  if (pRows[n]) pRows[n].el.classList.add('manual');
+  if (!pg || !cur.live || cur.live.index[n] === undefined) return;
+  manualQ[n] = v; flushManual();
+}
+function flushManual() {
+  if (manualBusy || !Object.keys(manualQ).length) return;
+  manualBusy = true;
+  const items = Object.entries(manualQ), L = cur.live; manualQ = {};
+  q(async () => {
+    try {
+      for (const [n, v] of items) {
+        if (!pg || cur.live !== L) break;
+        const [dv, asInt] = toUnit(L, n, v);
+        sentAt[n] = performance.now();
+        await pg.setParam(L.pos, L.index[n], dv, asInt);
+        lastSent[n] = v; L.values[L.index[n]] = dv; lastMsg = `${n} = ${fmt(n, v)}`;
+      }
+    } catch (e) { lost(e); }
+    manualBusy = false;
+    if (Object.keys(manualQ).length) setTimeout(flushManual, 30);
+  });
+}
+function knobInput(d, n) {
+  const k = cur.kinds[n];
+  if (k === 'bool') {
+    d.classList.add('kbool');
+    d.onclick = () => setManual(n, !(manual[n] !== undefined ? manual[n] : shown[n]));
+    return;
+  }
+  let y0 = null, v0 = 0, moved = false;
+  d.addEventListener('pointerdown', e => {
+    y0 = e.clientY; v0 = manual[n] !== undefined ? manual[n] : shown[n]; moved = false;
+    d.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  d.addEventListener('pointermove', e => {
+    if (y0 === null) return;
+    const dy = y0 - e.clientY;
+    if (Math.abs(dy) < 2 && !moved) return;
+    moved = true;
+    const v = k === 'int' ? v0 + Math.round(dy / 14) : v0 + dy * knobStep(n) * (e.shiftKey ? 0.2 : 1);
+    if (v !== manual[n]) setManual(n, clampVal(n, v));
+  });
+  const up = () => { y0 = null; };
+  d.addEventListener('pointerup', up); d.addEventListener('pointercancel', up);
+  d.addEventListener('wheel', e => {
+    e.preventDefault();
+    const base = manual[n] !== undefined ? manual[n] : shown[n], dir = e.deltaY < 0 ? 1 : -1;
+    setManual(n, clampVal(n, k === 'int' ? base + dir : base + dir * knobStep(n) * 4));
+  }, { passive: false });
+  d.addEventListener('dblclick', () => {
+    const now = manual[n] !== undefined ? manual[n] : shown[n];
+    const a = prompt(`${n}${k === 'unit' ? ' (0 to 10)' : ''}`, fmt(n, now));
+    if (a === null || a.trim() === '' || isNaN(+a)) return;
+    setManual(n, clampVal(n, k === 'unit' ? +a / 10 : +a));
+  });
 }
 function fmt(n, v) {
   const k = cur.kinds[n];
@@ -779,8 +872,9 @@ function frame(now) {
       r.querySelector('b').textContent = Math.round(wk * 100) + '%';
     });
     cur.names.forEach(n => {
-      const v = vals[n], r = pRows[n];
+      const v = manual[n] !== undefined && !armed ? manual[n] : vals[n], r = pRows[n];
       if (v === undefined || !r) return;
+      shown[n] = v;
       r.arc.setAttribute('stroke-dasharray', (Math.max(0, Math.min(1, frac(n, v))) * 100).toFixed(1) + ' 100');
       r.out.textContent = fmt(n, v);
     });
@@ -1103,7 +1197,42 @@ async function refreshOnOff() {
       if (o) o.innerHTML = blockText(b);
     }
   }
+  renderFlow();
 }
+// ---- signal flow: each path's positions in order; a block's name, dimmed when off; click one to work on it ----
+const flowEl = document.getElementById('flow'), flowPanel = document.getElementById('flowPanel');
+const shortName = l => String(l || '').replace(/\s*\((mono|stereo)\)\s*/gi, ' ').trim();
+function renderFlow() {
+  if (!pg || !pg.device) { flowPanel.hidden = true; return; }
+  const dev = pg.device, slots = dev.slots || [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], rows = [];
+  if (!isHelix()) rows.push({ lab: '', pos: slots });
+  else {
+    const g = dev.grid || 20, b = dev.bStart || 11, byKey = {};
+    slots.forEach(p => {
+      const d = Math.floor(p / g) + 1, key = d + ((p % g) >= b ? 'B' : 'A');
+      (byKey[key] = byKey[key] || []).push(p);
+    });
+    Object.keys(byKey).sort().forEach(k => {
+      const pos = byKey[k];
+      if (k.endsWith('B') && !pos.some(p => blocks.find(x => x.pos === p))) return;   // path B: only when it has blocks
+      rows.push({ lab: k, pos });
+    });
+  }
+  const selPos = cur && cur.live && cur.live.pos;
+  flowEl.innerHTML = rows.map(r => `<div class="flow-row" style="--n:${r.pos.length}"><span class="lab">${r.lab}</span>` +
+    r.pos.map(p => {
+      const bl = blocks.find(x => x.pos === p);
+      if (!bl) return `<span class="fb empty" title="${posLabel(p)}: empty">·</span>`;
+      const cls = ['fb', bl.on ? '' : 'off', bl.names ? '' : 'nopad', p === selPos ? 'sel' : ''].join(' ');
+      return `<button type="button" class="${cls}" data-pos="${p}" title="${posLabel(p)} · ${escapeHtml(bl.label)}${bl.on ? '' : ' (off)'}">${escapeHtml(shortName(bl.label))}</button>`;
+    }).join('') + '</div>').join('');
+  flowPanel.hidden = false;
+}
+flowEl.addEventListener('click', e => {
+  const btn = e.target.closest('.fb[data-pos]'); if (!btn || btn.classList.contains('nopad')) return;
+  const b = blocks.find(x => x.pos === +btn.dataset.pos); if (!b || !b.names) return;
+  pickSel.value = b.pos; chooseBlock(b);
+});
 function scan(keepPos) { return q(() => scanNow(keepPos)); }
 async function scanNow(keepPos) {
   if (!pg) return;
@@ -1120,7 +1249,7 @@ async function scanNow(keepPos) {
     blocks.push(info);
   }
   namSeen = !isHelix() && blocks.some(b => b.model === NAM_MODEL);
-  showFw();
+  showFw(); renderFlow();
   document.getElementById('pickLabel').textContent = 'Block';
   pickSel.innerHTML = blocks.map(b => `<option value="${b.pos}"${b.names ? '' : ' disabled'}>${blockText(b)}</option>`).join('');
   const fx = b => b.names && b.on && b.symbol && setFor(b.symbol) && !/VolPan|HD2_Gain|Looper/.test(b.symbol);   // no amp (HX Effects): an effect that's on
@@ -1158,6 +1287,7 @@ function lost(e) {
   afterDisconnect();
 }
 function afterDisconnect() {
+  flowPanel.hidden = true;
   document.getElementById('connect').hidden = false;
   document.getElementById('disconnect').hidden = true;
   document.getElementById('save').hidden = true;
@@ -1457,7 +1587,7 @@ function onNote(m) {
   const n = cur.live.names[k];
   if (!cur.names.includes(n) || performance.now() - (sentAt[n] || 0) < 1000) return;   // the pad's own change coming back
   lastSent[n] = v;                              // so the pad doesn't fight the knob until it moves
-  armed = false;
+  armed = false; manual[n] = v;                 // and the knob on screen shows what the unit now has
   unitMsg = `${n} changed on the unit: ${fmt(n, v)} (the pad takes over again when you move it)`;
 }
 
