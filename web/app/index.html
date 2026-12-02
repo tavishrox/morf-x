@@ -200,6 +200,11 @@ label.chk { display: flex; gap: 8px; align-items: center; font-size: 14px; color
 .flow-actions .fa-what { font: 600 13px var(--body); margin-right: 4px; }
 .flow-actions button[hidden] { display: none; }
 .fb.empty { cursor: pointer; }
+.fb.tinted { background: var(--bc); border-color: var(--bc); color: var(--bi); font-weight: 700; text-shadow: none; }
+.fb.tinted.off { background: color-mix(in srgb, var(--bc) 14%, var(--night)); border-color: color-mix(in srgb, var(--bc) 55%, var(--night)); color: color-mix(in srgb, var(--bc) 60%, #8a85a3); opacity: 1; }
+.fb.tinted.sel { box-shadow: 0 0 0 2px var(--night), 0 0 0 4px #fff; color: var(--bi); }
+.fb.tinted.off.sel { color: color-mix(in srgb, var(--bc) 70%, #fff); }
+.fb.tinted:not(.empty):not(.nopad):hover { filter: brightness(1.1); border-color: var(--bc); }
 .fb.dragging { opacity: 0.85; border-style: dashed; border-color: var(--accent); }
 .flow.can-drag .fb:not(.empty) { cursor: grab; }
 .fb.empty.sel { opacity: 1; border-style: dashed; }
@@ -1319,7 +1324,8 @@ function renderFlow() {
       const bl = drag ? drag.layout[p] : blocks.find(x => x.pos === p);
       if (!bl) return `<button type="button" class="fb empty${p === selPos && !drag ? ' sel' : ''}" data-pos="${p}" title="${posLabel(p)}: empty${canEditBlocks() ? ' (click to add a block)' : ''}">·</button>`;
       const cls = ['fb', bl.on ? '' : 'off', bl.names ? '' : 'nopad', (drag ? bl === drag.block : p === selPos) ? 'sel' : '', drag && bl === drag.block ? 'dragging' : ''].join(' ');
-      return `<button type="button" class="${cls}" data-pos="${p}" data-key="${bl.pos}" title="${posLabel(p)} · ${escapeHtml(bl.label)}${bl.on ? '' : ' (off)'}"><span>${escapeHtml(shortName(bl.label))}</span></button>`;
+      const col = blockColour(bl.model), sty = col ? ` style="--bc:${col};--bi:${inkOn(col)}"` : '';
+      return `<button type="button" class="${cls}${col ? ' tinted' : ''}"${sty} data-pos="${p}" data-key="${bl.pos}" title="${posLabel(p)} · ${escapeHtml(bl.label)}${bl.on ? '' : ' (off)'}"><span>${escapeHtml(shortName(bl.label))}</span></button>`;
     }).join('') + '</div>').join('') + '</div>').join('');
   flowPanel.hidden = false;
   flowEl.classList.toggle('can-drag', canEditBlocks());
@@ -1417,6 +1423,21 @@ function moveBlocks(d) {
     }
     throw new Error('the move did not finish');
   }, keep);
+}
+
+// ---- block colours: Line 6's own category colours (the editors' catalogue); FX loops pink as on the units' LED rings
+function blockColour(model) {
+  const fam = catalog && (isHelix() ? catalog.helix : catalog.podgo);
+  for (const c of (fam && fam.cats) || []) for (const sub of c.subs) if (sub.models.some(m => m[0] === model)) {
+    if (/send|return|loop/i.test(c.name) && !/looper/i.test(c.name)) return '#e0389a';
+    const hex = String(c.color || '').replace(/^0x/i, '#');
+    return /^#[0-9a-f]{6}$/i.test(hex) ? hex : null;
+  }
+  return null;
+}
+function inkOn(hex) {   // black or white text, whichever reads better on this colour
+  const n = parseInt(hex.slice(1), 16), [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255].map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.32 ? '#111' : '#fff';
 }
 
 // ---- editing the chain: on/off, change model, move, remove, add (POD Go; the editors' own single-block commands) ----
