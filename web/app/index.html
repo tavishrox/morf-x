@@ -747,19 +747,6 @@ const wRows = SLOTS.map(s => {
   wEl.appendChild(d); return d;
 });
 let pRows = {}, pPage = 0, pPageOf = '';
-// Block colours as on the POD Go's screen, by the tone set's category (or the model's symbol)
-const CAT_COLOUR = { amp: '#e8433e', preamp: '#e8433e', distortion: '#f2d22e', modulation: '#3d8fe6', delay: '#4cc24c',
-  reverb: '#f28a2e', dynamics: '#e6b84a', eq: '#b5c24a', wah: '#a85fd6', filter: '#a85fd6', synth: '#d65fa8',
-  pitch: '#d65fa8', volume: '#9a9a9a' };
-function blockColour() {
-  const c = cur && (defaults[cur.id] && defaults[cur.id].category || cur.set && cur.set.category);
-  if (c && CAT_COLOUR[c]) return CAT_COLOUR[c];
-  const s = cur && cur.id || '';
-  const hit = [[/Amp|Preamp|nam/i, 'amp'], [/Dist|Fuzz|Drive/i, 'distortion'], [/Delay/i, 'delay'], [/Reverb|Verb/i, 'reverb'],
-    [/Chorus|Flang|Phas|Trem|Vibe|Rotary|Mod/i, 'modulation'], [/Comp|Gate|Dyn/i, 'dynamics'], [/EQ/i, 'eq'], [/Wah/i, 'wah'],
-    [/Filter/i, 'filter'], [/Pitch|Synth/i, 'pitch'], [/Vol|Pan/i, 'volume']].find(([re]) => re.test(s));
-  return hit ? CAT_COLOUR[hit[1]] : CAT_COLOUR.amp;   // no symbol: the generic set is an amp's
-}
 const KNOB = '<svg viewBox="0 0 64 56" aria-hidden="true"><path class="trk" d="M15.03 46.97 A24 24 0 1 1 48.97 46.97" fill="none" stroke-width="6" stroke-linecap="round" pathLength="100"/>' +
   '<path class="val" d="M15.03 46.97 A24 24 0 1 1 48.97 46.97" fill="none" stroke-width="6" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/></svg>';
 function buildPanels() {
@@ -1322,7 +1309,7 @@ function renderFlow() {
   flowEl.innerHTML = dsps.map(dk => '<div class="flow-dsp">' + rows.filter(r => r.lab.slice(0, 1) === dk).map(r => `<div class="flow-row" style="--n:${r.pos.length}"><span class="lab">${r.lab}</span>` +
     r.pos.map(p => {
       const bl = drag ? drag.layout[p] : blocks.find(x => x.pos === p);
-      if (!bl) return `<button type="button" class="fb empty${p === selPos && !drag ? ' sel' : ''}" data-pos="${p}" title="${posLabel(p)}: empty${canEditBlocks() ? ' (click to add a block)' : ''}">·</button>`;
+      if (!bl) return `<button type="button" class="fb empty${p === selPos && !drag ? ' sel' : ''}" data-pos="${p}" title="${posLabel(p)}: empty${canAddBlocks() ? ' (click to add a block)' : ''}">·</button>`;
       const cls = ['fb', bl.on ? '' : 'off', bl.names ? '' : 'nopad', (drag ? bl === drag.block : p === selPos) ? 'sel' : '', drag && bl === drag.block ? 'dragging' : ''].join(' ');
       const col = blockColour(bl.model), sty = col ? ` style="--bc:${col};--bi:${inkOn(col)}"` : '';
       return `<button type="button" class="${cls}${col ? ' tinted' : ''}"${sty} data-pos="${p}" data-key="${bl.pos}" title="${posLabel(p)} · ${escapeHtml(bl.label)}${bl.on ? '' : ' (off)'}"><span>${escapeHtml(shortName(bl.label))}</span></button>`;
@@ -1442,11 +1429,16 @@ function inkOn(hex) {   // black or white text, whichever reads better on this c
 
 // ---- editing the chain: on/off, change model, move, remove, add (POD Go; the editors' own single-block commands) ----
 let selPos = null, dspNow = null, editing = false;
-const FIXED = [10, 11, 12, 13, 14, 15];          // POD Go's fixed blocks (wah, amp, cab, volume, FX loop, fixed EQ): change model only
-const FLEX = [1, 2, 3, 4, 5, 6, 7, 8, 9];          // the effect categories that go in the free blocks
-const canEditBlocks = () => !!(pg && pg.device && !isHelix() && catalog && catalog.podgo);
+// POD Go: fixed blocks (wah, amp, cab, volume, FX loop, fixed EQ) can only change model; the effect categories go in
+// the free blocks. HX Effects: every block is free; it runs effects only (no amps, cabs, IRs).
+const FIXED = () => isHelix() ? [] : [10, 11, 12, 13, 14, 15];
+const FLEX = () => isHelix() ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 15, 16] : [1, 2, 3, 4, 5, 6, 7, 8, 9];
+// Chain editing per unit: tested on the POD Go and the HX Effects (2026-12-02). Others when tried on a unit.
+const canEditBlocks = () => !!(pg && pg.device && catalog && fam() && /^(POD Go|HX Effects)$/.test(pg.device.name));
+const canAddBlocks = () => canEditBlocks() && !isHelix();   // the HX family's add (0x27) still to work out
+const fam = () => catalog && (isHelix() ? catalog.helix : catalog.podgo);
 function catEntry(model) {                         // [category id, [number, name, load, symbol]] for a model number
-  for (const c of (catalog && catalog.podgo.cats) || []) for (const sub of c.subs) for (const m of sub.models) if (m[0] === model) return [c.id, m];
+  for (const c of (fam() && fam().cats) || []) for (const sub of c.subs) for (const m of sub.models) if (m[0] === model) return [c.id, m];
   return [null, null];
 }
 async function refreshDsp() {
@@ -1458,8 +1450,8 @@ async function refreshDsp() {
   el.querySelector('b').style.width = Math.min(100, dspNow) + '%';
   el.querySelector('span').textContent = `DSP ${dspNow.toFixed(1)}%`;
 }
-function emptySlotToward(pos, dir) {               // the nearest empty position left (-1) or right (+1) of pos
-  const slots = pg.device.slots || [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+function emptySlotToward(pos, dir) {               // the nearest empty position left (-1) or right (+1) of pos, same path
+  const lane = p => isHelix() ? posLabel(p).slice(0, 2) : '', slots = (pg.device.slots || [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]).filter(p => lane(p) === lane(pos));
   const order = dir < 0 ? slots.filter(p => p < pos).reverse() : slots.filter(p => p > pos);
   return order.find(p => !blocks.find(b => b.pos === p));
 }
@@ -1467,13 +1459,14 @@ function renderActions() {
   const bar = document.getElementById('flowActions');
   if (!canEditBlocks() || selPos === null) { bar.hidden = true; return; }
   const b = blocks.find(x => x.pos === selPos), [cat] = b ? catEntry(b.model) : [null];
-  const flex = b && FLEX.includes(cat);
+  const flex = b && FLEX().includes(cat);
   document.getElementById('faWhat').textContent = b ? `${posLabel(selPos)} · ${shortName(b.label)}` : `${posLabel(selPos)} · empty slot`;
   const show = (id, on) => document.getElementById(id).hidden = !on;
   show('faOn', !!b); document.getElementById('faOn').textContent = b && b.on ? 'Turn off' : 'Turn on';
-  show('faModel', !!b && cat !== null); show('faRemove', !!b && flex); show('faAdd', !b);
+  show('faModel', !!b && cat !== null); show('faRemove', !!b && flex); show('faAdd', !b && canAddBlocks());
   show('faLeft', !!b && emptySlotToward(selPos, -1) !== undefined); show('faRight', !!b && emptySlotToward(selPos, 1) !== undefined);
   bar.querySelectorAll('button').forEach(x => x.disabled = editing);
+  if (!b && !canAddBlocks() && !editing) document.getElementById('faMsg').textContent = `Adding blocks on the ${pg.device.name} is coming soon: for now, add them on the unit.`;
   bar.hidden = false;
 }
 async function blockEdit(what, fn, keep) {        // run one edit, then read the chain again
@@ -1509,14 +1502,14 @@ document.getElementById('faRight').onclick = () => moveTo(1);
 document.getElementById('faModel').onclick = () => {
   const b = blocks.find(x => x.pos === selPos); if (!b) return;
   const [cat, m] = catEntry(b.model);
-  openPicker({ title: `Change ${shortName(b.label)} to…`, cats: FIXED.includes(cat) ? [cat] : FLEX, start: cat, freed: m ? m[2] || 0 : 0,
+  openPicker({ title: `Change ${shortName(b.label)} to…`, cats: FIXED().includes(cat) ? [cat] : FLEX(), start: cat, freed: m ? m[2] || 0 : 0,
     pick: n => blockEdit('Changing model', () => pg.setModel(b.pos, n), cur && cur.live && cur.live.pos === b.pos ? b.pos : cur && cur.live && cur.live.pos) });
 };
 document.getElementById('faAdd').onclick = () => {
   const pos = selPos;
-  const tmpl = blocks.find(x => FLEX.includes(catEntry(x.model)[0]));   // the new block starts as a copy of an effect, then takes its model
+  const tmpl = blocks.find(x => FLEX().includes(catEntry(x.model)[0]));   // the new block starts as a copy of an effect, then takes its model
   if (!tmpl) { document.getElementById('faMsg').textContent = 'Add needs at least one effect in the preset to start from.'; return; }
-  openPicker({ title: `Add a block at ${posLabel(pos)}`, cats: FLEX, start: FLEX[0], freed: 0,
+  openPicker({ title: `Add a block at ${posLabel(pos)}`, cats: FLEX(), start: FLEX()[0], freed: 0,
     pick: n => blockEdit('Adding', async () => { const raw = await pg.blockRaw(tmpl.pos); await pg.addBlock(pos, raw); await pg.setModel(pos, n); }, cur && cur.live && cur.live.pos) });
 };
 // the model picker: categories allowed in that slot, a search, and each model's DSP; models that won't fit are greyed out
@@ -1526,14 +1519,14 @@ function openPicker(o) {
   mdOpts = o; mdCat = o.start && o.cats.includes(o.start) ? o.start : o.cats[0];
   document.getElementById('mdTitle').textContent = o.title;
   document.getElementById('mdSearch').value = '';
-  const cats = catalog.podgo.cats.filter(c => o.cats.includes(c.id));
+  const cats = fam().cats.filter(c => o.cats.includes(c.id));
   document.getElementById('mdCats').innerHTML = cats.length > 1 ? cats.map(c => `<button type="button" class="ghost" data-cat="${c.id}">${escapeHtml(c.name)}</button>`).join('') : '';
   renderPicker(); mdDlg.showModal(); document.getElementById('mdSearch').focus();
 }
 function renderPicker() {
   const q2 = document.getElementById('mdSearch').value.trim().toLowerCase();
   document.querySelectorAll('#mdCats button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.cat === mdCat && !q2 ? 'true' : 'false'));
-  const cats = catalog.podgo.cats.filter(c => mdOpts.cats.includes(c.id) && (q2 || c.id === mdCat));
+  const cats = fam().cats.filter(c => mdOpts.cats.includes(c.id) && (q2 || c.id === mdCat));
   const room = dspNow === null ? null : 100 - dspNow + mdOpts.freed;
   let html = '';
   cats.forEach(c => c.subs.forEach(sub => {

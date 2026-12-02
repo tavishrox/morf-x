@@ -24,28 +24,40 @@ def family(res, catalogue, symfile):
     cat = json.load(open(os.path.join(res, catalogue)))
     sym = json.load(open(os.path.join(res, symfile)))
     number = {m['symbol']: i for i, m in enumerate(sym)}
-    load = {}
+    load, load_st = {}, {}       # HX Edit gives some models load_mono / load_stereo instead of one load
     for f in glob.glob(os.path.join(res, '*.models')):
         try:
             for m in json.load(open(f)):
-                if isinstance(m.get('symbolicID'), str) and isinstance(m.get('load'), (int, float)):
-                    load[m['symbolicID']] = m['load']
+                sid = m.get('symbolicID')
+                if not isinstance(sid, str):
+                    continue
+                mono = next((m[k] for k in ('load', 'load_mono', 'load_stereo') if isinstance(m.get(k), (int, float))), None)
+                if mono is not None:
+                    load[sid] = mono
+                    load_st[sid] = m['load_stereo'] if isinstance(m.get('load_stereo'), (int, float)) else mono
         except ValueError:
             pass
 
     def num(s):          # the catalogue names a mono model without "Mono"
-        for c in (s, s + 'Mono', re.sub('(Mono|Stereo)$', '', s)):
+        for c in (s, s + 'Mono', re.sub('(Mono|Stereo)$', '', s), s + 'Stereo'):   # some exist only in stereo
             if c in number:
                 return number[c], c
         return None, None
 
     def models(lst):
-        out = []
+        out, seen = [], set()
         for m in lst or []:
             n, s = num(m.get('id', ''))
-            if n is None:
+            if n is None or n in seen:
                 continue
-            out.append([n, m.get('name', s), load.get(m['id'], load.get(s)), s])
+            seen.add(n)
+            out.append([n, m.get('name', s), (load_st if s.endswith('Stereo') else load).get(m['id'], load.get(s)), s])
+            # the catalogue lists a mono model once; its stereo twin is its own model on the unit
+            base = re.sub('(Mono|Stereo)$', '', s)
+            for twin in (base + 'Stereo',):
+                if twin != s and twin in number and number[twin] not in seen:
+                    seen.add(number[twin])
+                    out.append([number[twin], m.get('name', s) + ' (stereo)', load.get(twin, load_st.get(m['id'], load_st.get(s))), twin])
         return out
 
     cats = []
