@@ -200,6 +200,8 @@ label.chk { display: flex; gap: 8px; align-items: center; font-size: 14px; color
 .flow-actions .fa-what { font: 600 13px var(--body); margin-right: 4px; }
 .flow-actions button[hidden] { display: none; }
 .fb.empty { cursor: pointer; }
+.fb.dragging { opacity: 0.85; border-style: dashed; border-color: var(--accent); }
+.flow.can-drag .fb:not(.empty) { cursor: grab; }
 .fb.empty.sel { opacity: 1; border-style: dashed; }
 .modeldlg { width: min(760px, 94vw); max-height: 86vh; padding: 20px 22px; border-radius: 16px; border: 1px solid var(--rule); background: var(--panel); color: var(--ink); }
 .modeldlg::backdrop { background: #0008; }
@@ -331,7 +333,7 @@ kbd { font: 12px var(--mono); border: 1px solid var(--rule); border-bottom-width
   </section>
 
   <section class="panel flowpanel" id="flowPanel" hidden>
-    <div class="panel-head"><h2>Signal flow</h2><span class="flow-tools"><span class="dsp" id="dspMeter" hidden><i><b></b></i><span></span></span><span class="status" id="flowHint">Click a block to work on it</span><button type="button" class="ghost small" id="flowToggle">Hide</button></span></div>
+    <div class="panel-head"><h2>Signal flow</h2><span class="flow-tools"><span class="dsp" id="dspMeter" hidden><i><b></b></i><span></span></span><span class="status" id="flowHint">Click a block to work on it · double-click to turn it on/off · drag to move it</span><button type="button" class="ghost small" id="flowToggle">Hide</button></span></div>
     <div class="flow" id="flow"></div>
     <div class="flow-actions" id="flowActions" hidden>
       <span class="fa-what" id="faWhat"></span>
@@ -1310,15 +1312,24 @@ function renderFlow() {
     });
   }
   if (selPos === null || (cur && cur.live && !blocks.find(b => b.pos === selPos) && !canEditBlocks())) selPos = cur && cur.live ? cur.live.pos : null;
+  const before = {}; flowEl.querySelectorAll('.fb[data-key]').forEach(b => before[b.dataset.key] = b.getBoundingClientRect().left);
   const dsps = [...new Set(rows.map(r => r.lab.slice(0, 1)))];
   flowEl.innerHTML = dsps.map(dk => '<div class="flow-dsp">' + rows.filter(r => r.lab.slice(0, 1) === dk).map(r => `<div class="flow-row" style="--n:${r.pos.length}"><span class="lab">${r.lab}</span>` +
     r.pos.map(p => {
-      const bl = blocks.find(x => x.pos === p);
-      if (!bl) return `<button type="button" class="fb empty${p === selPos ? ' sel' : ''}" data-pos="${p}" title="${posLabel(p)}: empty${canEditBlocks() ? ' (click to add a block)' : ''}">·</button>`;
-      const cls = ['fb', bl.on ? '' : 'off', bl.names ? '' : 'nopad', p === selPos ? 'sel' : ''].join(' ');
-      return `<button type="button" class="${cls}" data-pos="${p}" title="${posLabel(p)} · ${escapeHtml(bl.label)}${bl.on ? '' : ' (off)'}"><span>${escapeHtml(shortName(bl.label))}</span></button>`;
+      const bl = drag ? drag.layout[p] : blocks.find(x => x.pos === p);
+      if (!bl) return `<button type="button" class="fb empty${p === selPos && !drag ? ' sel' : ''}" data-pos="${p}" title="${posLabel(p)}: empty${canEditBlocks() ? ' (click to add a block)' : ''}">·</button>`;
+      const cls = ['fb', bl.on ? '' : 'off', bl.names ? '' : 'nopad', (drag ? bl === drag.block : p === selPos) ? 'sel' : '', drag && bl === drag.block ? 'dragging' : ''].join(' ');
+      return `<button type="button" class="${cls}" data-pos="${p}" data-key="${bl.pos}" title="${posLabel(p)} · ${escapeHtml(bl.label)}${bl.on ? '' : ' (off)'}"><span>${escapeHtml(shortName(bl.label))}</span></button>`;
     }).join('') + '</div>').join('') + '</div>').join('');
   flowPanel.hidden = false;
+  flowEl.classList.toggle('can-drag', canEditBlocks());
+  // slide: each block moves from where it was to its new place (FLIP), so the path opens up as you drag
+  flowEl.querySelectorAll('.fb[data-key]').forEach(b => {
+    const x0 = before[b.dataset.key]; if (x0 === undefined) return;
+    const dx = x0 - b.getBoundingClientRect().left; if (!dx || b.classList.contains('dragging')) return;
+    b.style.transform = `translateX(${dx}px)`; b.style.transition = 'none';
+    requestAnimationFrame(() => { b.style.transition = 'transform 160ms ease'; b.style.transform = ''; });
+  });
   renderActions();
 }
 // Hide / Show: folds the strip to its title, remembered on this computer
@@ -1329,12 +1340,84 @@ function setFlowFolded(f) {
 }
 flowToggle.onclick = () => setFlowFolded(!flowPanel.classList.contains('folded'));
 try { if (localStorage.getItem('morfx-flow-folded')) setFlowFolded(true); } catch (e) {}
+let lastClick = { pos: null, t: 0 }, justDragged = false;
 flowEl.addEventListener('click', e => {
   const btn = e.target.closest('.fb[data-pos]'); if (!btn) return;
-  selPos = +btn.dataset.pos;
+  if (justDragged) { justDragged = false; return; }
+  const pos = +btn.dataset.pos, now = performance.now();
+  if (lastClick.pos === pos && now - lastClick.t < 400 && canEditBlocks()) {   // double-click: turn the block on/off
+    lastClick = { pos: null, t: 0 };
+    const b = blocks.find(x => x.pos === pos);
+    if (b) blockEdit(b.on ? 'Turning off' : 'Turning on', () => pg.blockOn(b.pos, !b.on), cur && cur.live && cur.live.pos);
+    return;
+  }
+  lastClick = { pos, t: now };
+  selPos = pos;
   const b = blocks.find(x => x.pos === selPos);
   if (b && b.names) { pickSel.value = b.pos; chooseBlock(b); } else renderFlow();
 });
+
+// ---- drag a block to move it: the others slide aside to show where it lands; on release MORF-X moves the blocks one
+// at a time through an empty slot (the unit's move replaces whatever is in the target, so it never moves onto a block)
+let drag = null;
+function rowOf(pos) { const r = [...flowEl.querySelectorAll('.flow-row')].find(r => r.querySelector(`.fb[data-pos="${pos}"]`)); return r ? [...r.querySelectorAll('.fb')].map(b => +b.dataset.pos) : []; }
+flowEl.addEventListener('pointerdown', e => {
+  const btn = e.target.closest('.fb[data-pos]'); if (!btn || !canEditBlocks() || editing || e.button !== 0) return;
+  const b = blocks.find(x => x.pos === +btn.dataset.pos); if (!b) return;
+  const row = rowOf(b.pos);
+  drag = null;
+  const start = { x: e.clientX, b, row, id: e.pointerId };
+  const move = ev => {
+    if (!drag) {
+      if (Math.abs(ev.clientX - start.x) < 6) return;
+      if (!row.some(p => !blocks.find(x => x.pos === p))) { document.getElementById('faMsg').textContent = 'Moving needs an empty slot in the path.'; return end(); }
+      drag = { block: b, from: row.indexOf(b.pos), to: row.indexOf(b.pos), row, layout: {} };
+      flowEl.setPointerCapture(start.id);
+    }
+    // which slot is the pointer over?
+    const cells = row.map(p => flowEl.querySelector(`.fb[data-pos="${p}"]`).getBoundingClientRect());
+    let t = cells.findIndex(r => ev.clientX < r.right); if (t < 0) t = row.length - 1;   // the slot under the pointer
+    if (t !== drag.to || !Object.keys(drag.layout).length) {
+      drag.to = t;
+      const order = row.map(p => blocks.find(x => x.pos === p) || null);
+      order.splice(drag.from, 1); order.splice(t, 0, b);
+      drag.layout = Object.fromEntries(row.map((p, i) => [p, order[i]]));
+      renderFlow();
+    }
+  };
+  const end = () => {
+    flowEl.removeEventListener('pointermove', move); flowEl.removeEventListener('pointerup', up); flowEl.removeEventListener('pointercancel', end);
+    const d = drag; drag = null;
+    if (!d) return;
+    justDragged = true; setTimeout(() => justDragged = false, 50);
+    if (d.to === d.from) { renderFlow(); return; }
+    moveBlocks(d);
+  };
+  const up = () => end();
+  flowEl.addEventListener('pointermove', move); flowEl.addEventListener('pointerup', up); flowEl.addEventListener('pointercancel', end);
+});
+// Turn the current layout into the dragged one with moves into empty slots only (a hole-based permutation).
+function moveBlocks(d) {
+  const want = {};                                  // block's current position -> its new position
+  d.row.forEach(p => { const bl = d.layout[p]; if (bl) want[bl.pos] = p; });
+  const keep = cur && cur.live ? want[cur.live.pos] || cur.live.pos : undefined;
+  selPos = want[d.block.pos];
+  blockEdit('Moving', async () => {
+    const at = {}; d.row.forEach(p => { const bl = blocks.find(x => x.pos === p); at[p] = bl ? bl.pos : null; });   // slot -> block id
+    const where = id => +Object.keys(at).find(p => at[p] === id);
+    for (let guard = 0; guard < 40; guard++) {
+      const pending = Object.keys(want).map(Number).filter(id => where(id) !== want[id]);
+      if (!pending.length) return;
+      const ready = pending.find(id => at[want[id]] === null);          // its new slot is free: move it there
+      if (ready !== undefined) { const from = where(ready); await pg.moveBlock(from, want[ready]); at[want[ready]] = ready; at[from] = null; continue; }
+      const hole = d.row.find(p => at[p] === null && !Object.values(want).includes(p)) ?? d.row.find(p => at[p] === null);
+      const id = pending[0], from = where(id);                          // a cycle: park one block in a free slot
+      if (hole === undefined) throw new Error('no free slot to move through');
+      await pg.moveBlock(from, hole); at[hole] = id; at[from] = null;
+    }
+    throw new Error('the move did not finish');
+  }, keep);
+}
 
 // ---- editing the chain: on/off, change model, move, remove, add (POD Go; the editors' own single-block commands) ----
 let selPos = null, dspNow = null, editing = false;
