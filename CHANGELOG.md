@@ -1,14 +1,5 @@
 # Changelog
 
-## 0.3.0 (2 Dec 2026)
-
-- Turn the knobs yourself: drag, scroll, double-click to type, click a switch. Changes go straight to the unit and
-  stay until you move the pad again. Turning a knob on the unit moves MORF-X's knob too. Tested on a POD Go.
-- Real ranges and units on every knob (dB, Hz, ms, %, pan), from Line 6's own model data.
-- Signal flow: a full-width strip showing each path's blocks in order (every DSP and path on a Helix), with on/off,
-  and click a block to work on it. Hide/Show to fold it away.
-- Block names as Line 6's editors show them, e.g. "4x12 1960A T75" and "FX Loop 1".
-
 ## 0.2.6 (24 Nov 2026)
 
 - Update check in the desktop app: it tells you when a newer MORF-X is out, with a button to get it. The About menu
