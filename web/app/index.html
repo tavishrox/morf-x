@@ -412,6 +412,8 @@ kbd { font: 12px var(--mono); border: 1px solid var(--rule); border-bottom-width
     <div class="group">XY pad</div>
     <div class="ctl"><span>Glide</span><input type="range" id="glide" min="0" max="1000" step="10" value="100"><output id="glideOut"></output></div>
     <p class="status">How long the block takes to follow the pad: 0 jumps straight there, 1 s sweeps slowly.</p>
+    <div class="ctl"><span>Edge</span><input type="range" id="edgePad" min="0" max="20" step="1" value="8"><output id="edgeOut"></output></div>
+    <p class="status">Edge padding: a margin round the pad that already counts as the edge, so you reach the corner tones without hitting the very corner.</p>
     <label class="chk"><input type="checkbox" id="spring"> Return to centre on release</label>
     <label class="chk"><input type="checkbox" id="snap"> Snap to nearest tone on release</label>
     <label class="chk"><input type="checkbox" id="showPos"> Show the pad's position under it</label>
@@ -780,19 +782,23 @@ let dragging = false;
 const glide = document.getElementById('glide'), glideOut = document.getElementById('glideOut');
 const showGlide = () => glideOut.textContent = (glide.value / 1000).toFixed(2) + ' s';
 // settings: kept on this computer
+let padFrac = 0.08;                        // XY pad edge padding (see toPx)
 const SETK = 'morfx-settings';
 function saveSettings() {
-  try { localStorage.setItem(SETK, JSON.stringify({ glide: +glide.value, spring: document.getElementById('spring').checked,
+  try { localStorage.setItem(SETK, JSON.stringify({ glide: +glide.value, edge: +document.getElementById('edgePad').value, spring: document.getElementById('spring').checked,
     snap: document.getElementById('snap').checked, showPos: document.getElementById('showPos').checked })); } catch (e) {}
   document.getElementById('readout').hidden = !document.getElementById('showPos').checked;
 }
 try {
   const st = JSON.parse(localStorage.getItem(SETK) || '{}');
   if (typeof st.glide === 'number') glide.value = st.glide;
+  if (typeof st.edge === 'number') document.getElementById('edgePad').value = st.edge;
   ['spring', 'snap', 'showPos'].forEach(k => { if (typeof st[k] === 'boolean') document.getElementById(k).checked = st[k]; });
 } catch (e) {}
 document.getElementById('readout').hidden = !document.getElementById('showPos').checked;
 glide.oninput = () => { showGlide(); saveSettings(); }; showGlide();
+const edgeEl = document.getElementById('edgePad'), showEdge = () => { padFrac = +edgeEl.value / 100; document.getElementById('edgeOut').textContent = edgeEl.value + '%'; };
+edgeEl.oninput = () => { showEdge(); saveSettings(); }; showEdge();
 ['spring', 'snap', 'showPos'].forEach(k => document.getElementById(k).onchange = saveSettings);
 document.getElementById('spring').addEventListener('change', e => { if (e.target.checked) { document.getElementById('snap').checked = false; saveSettings(); } });
 document.getElementById('snap').addEventListener('change', e => { if (e.target.checked) { document.getElementById('spring').checked = false; saveSettings(); } });
@@ -811,8 +817,11 @@ function resize() {
 }
 new ResizeObserver(resize).observe(pad);
 const clamp = v => Math.max(-1, Math.min(1, v));
-const toPx = (x, y) => [(x + 1) / 2 * W, (1 - y) / 2 * H];
-const fromPx = (px, py) => [clamp(px / W * 2 - 1), clamp(1 - py / H * 2)];
+// edge padding (Settings): a margin round the pad that already counts as the edge, so the corner tones are reached
+// before the very edge of the pad; padFrac (set from Settings above) is the margin as a fraction of the pad's side
+const padM = () => padFrac * Math.min(W, H);
+const toPx = (x, y) => { const m = padM(); return [m + (x + 1) / 2 * (W - 2 * m), m + (1 - y) / 2 * (H - 2 * m)]; };
+const fromPx = (px, py) => { const m = padM(); return [clamp((px - m) / (W - 2 * m) * 2 - 1), clamp(1 - (py - m) / (H - 2 * m) * 2)]; };
 function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
 function buildField() {
   if (field) return;
@@ -831,11 +840,18 @@ function draw() {
   if (!W || !cur) return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
+  const m = padM();
   ctx.drawImage(field, 0, 0, W, H);
+  if (m > 0) ctx.drawImage(field, m, m, W - 2 * m, H - 2 * m);   // the blend field fills the active area
   ctx.strokeStyle = 'rgba(255,255,255,0.07)'; ctx.lineWidth = 1;
   for (let k = 1; k < 8; k++) {
-    const a = k / 8;
-    ctx.beginPath(); ctx.moveTo(a * W, 0); ctx.lineTo(a * W, H); ctx.moveTo(0, a * H); ctx.lineTo(W, a * H); ctx.stroke();
+    const ax = m + k / 8 * (W - 2 * m), ay = m + k / 8 * (H - 2 * m);
+    ctx.beginPath(); ctx.moveTo(ax, 0); ctx.lineTo(ax, H); ctx.moveTo(0, ay); ctx.lineTo(W, ay); ctx.stroke();
+  }
+  if (m > 0) {                                   // the padding: everything outside this line counts as the edge
+    ctx.fillStyle = 'rgba(11,10,22,0.35)';
+    ctx.fillRect(0, 0, W, m); ctx.fillRect(0, H - m, W, m); ctx.fillRect(0, m, m, H - 2 * m); ctx.fillRect(W - m, m, m, H - 2 * m);
+    ctx.setLineDash([3, 5]); ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.strokeRect(m, m, W - 2 * m, H - 2 * m); ctx.setLineDash([]);
   }
   ctx.font = '600 13px "IBM Plex Sans", system-ui, sans-serif';
   SLOTS.forEach((s, k) => {
