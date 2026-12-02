@@ -71,6 +71,7 @@ details.more > summary:hover { text-decoration: underline; }
 .conn-body { display: grid; gap: 14px; min-width: 0; }
 .unit-pic { margin: 0; display: grid; gap: 6px; justify-items: center; }
 .unit-pic img { width: 100%; height: auto; display: block; filter: drop-shadow(0 14px 22px #000a); }
+.unit-fw .linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
 .unit-pic .unit-fw { margin: 0; font: 400 11px/1.4 "IBM Plex Mono", monospace; color: var(--muted, #9a96b8); text-align: center; }
 .unit-pic figcaption { font: 500 11px/1 "IBM Plex Mono", monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
 @media (max-width: 760px) { .panel.conn:has(#unitPic:not([hidden])) { grid-template-columns: minmax(0, 1fr); } .unit-pic img { max-width: 280px; } }
@@ -117,7 +118,7 @@ button.ghost.small:hover:not(:disabled) { background: var(--accent); color: var(
 .morfx .word::after { left: 50%; top: -45%; bottom: -22%; width: 1px;
   background: linear-gradient(180deg, transparent, #5fe0db80 25%, #5fe0db80 75%, transparent); }
 .morfx .word { background: linear-gradient(180deg, #ffffff 0%, #e4e9f0 42%, #97a3b3 56%, #eef2f6 100%);
-  -webkit-background-clip: text; background-clip: text; color: transparent; white-space: nowrap; }
+  -webkit-background-clip: text; background-clip: text; color: transparent; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .morfx .x { color: #5fe0db; -webkit-text-fill-color: #5fe0db; text-shadow: 0 0 18px #5fe0db66; transition: text-shadow 0.35s ease; }
 /* a soft glow when the pointer is over the logo */
 .morfx .word { transition: filter 0.35s ease; }
@@ -167,6 +168,9 @@ button.ghost { background: transparent; color: var(--ink); border-color: var(--r
 button:disabled { opacity: 0.45; cursor: default; }
 .main { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 @media (max-width: 820px) { .main { grid-template-columns: minmax(0, 1fr); } }
+.padwrap.padoff { pointer-events: none; }
+.padwrap.padoff::after { content: "NAM A2 Lite · turn its knobs directly"; position: absolute; inset: 0; display: grid; place-items: center; background: #0b0a16c0;
+  color: var(--accent); font: 600 14px "IBM Plex Mono", monospace; text-align: center; padding: 20px; z-index: 3; }
 .padwrap { position: relative; aspect-ratio: 1; width: 100%; border-radius: 12px; overflow: hidden; background: var(--pad);
   touch-action: none; cursor: crosshair; outline: none; }
 .padwrap:focus-visible { box-shadow: 0 0 0 3px var(--accent); }
@@ -229,8 +233,8 @@ label.chk { display: flex; gap: 8px; align-items: center; font-size: 14px; color
 .md-list .md-sub { grid-column: 1 / -1; font: 600 12px var(--body); color: var(--muted); margin-top: 6px; }
 .flowpanel.folded .flow, .flowpanel.folded #flowHint { display: none; }
 .flowpanel.folded .panel-head { margin-bottom: 0 !important; }
-.flow-row { display: grid; grid-template-columns: 34px repeat(var(--n), minmax(0, 1fr)) auto; column-gap: 16px; row-gap: 5px; align-items: stretch; }
-.flow-row .out { font: 600 10.5px/1.15 "IBM Plex Mono", monospace; color: var(--accent); align-self: center; min-width: 58px; padding-left: 4px; white-space: nowrap; }
+.flow-row { display: grid; grid-template-columns: 34px repeat(var(--n), minmax(0, 1fr)) 72px; column-gap: 16px; row-gap: 5px; align-items: stretch; }
+.flow-row .out { font: 600 10.5px/1.15 "IBM Plex Mono", monospace; color: var(--accent); align-self: center; min-width: 58px; padding-left: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .flow-row .out.none { color: var(--muted); opacity: 0.6; }
 .wire .node { fill: var(--night); stroke: var(--accent); stroke-width: 2; }
 .wire.top { z-index: 2; }
@@ -255,7 +259,7 @@ label.chk { display: flex; gap: 8px; align-items: center; font-size: 14px; color
   padding: 10px 10px 12px; font-family: "Roboto Condensed", "Arial Narrow", sans-serif; color: var(--ink); }
 .lcd-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
 .lcd-chip { --c: var(--accent); background: var(--c); color: var(--accent-ink); font: 700 15px/1 "Roboto Condensed", sans-serif; padding: 6px 10px;
-  border-radius: 3px; max-width: 75%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  border-radius: 3px; max-width: 75%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lcd-page { font: 600 12px/1 "Roboto Condensed", sans-serif; color: var(--muted); display: flex; gap: 4px; align-items: center; }
 .lcd-page i { width: 6px; height: 6px; border-radius: 50%; background: #444; display: inline-block; }
 .lcd-page i.on { background: #f2f2f2; }
@@ -265,7 +269,7 @@ label.chk { display: flex; gap: 8px; align-items: center; font-size: 14px; color
 .lcd .p .trk { stroke: var(--rule); }
 .lcd .p .val { stroke: var(--c, var(--accent)); }
 .lcd .p b { font: 700 15px/1 "Roboto Condensed", sans-serif; color: var(--ink); text-align: center; }
-.lcd .p span { font: 400 12px/1.1 "Roboto Condensed", sans-serif; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lcd .p span { font: 400 12px/1.1 "Roboto Condensed", sans-serif; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lcd .p.empty { visibility: hidden; }
 .lcd-btns { display: flex; justify-content: space-between; margin-top: 8px; }
 .hw { font: 700 11px/1 "Roboto Condensed", sans-serif; letter-spacing: 0.06em; color: #d8d8d8; background: linear-gradient(#2c2c30, #1a1a1d);
@@ -586,7 +590,7 @@ function normalise(d) {        // a tone file -> a set, or null
   return set;
 }
 function useSet(id, label, live) {
-  let set = setFor(id);
+  let set = live && live.nam ? null : setFor(id);
   if (!set && live) set = setFromBlock(live);
   cur = { id, label, set, source: setFor(id) ? sourceOf(id) : 'new', live: live || null };
   cur.names = Object.keys(set.params).filter(n => behaviour(set, n) !== 'exclude' && (!live || live.index[n] !== undefined));
@@ -605,15 +609,21 @@ function useSet(id, label, live) {
       cur.disp[n] = dt;
     });
   }
+  cur.namK = {}; cur.padOff = !!(live && live.nam);
+  if (cur.padOff) cur.names.forEach(n => {          // NAM A2 Lite: its own knobs, turned directly (the pad leaves it alone)
+    const sp = NAMK[live.nam[n]]; if (!sp) return;
+    cur.kinds[n] = 'nam'; cur.namK[n] = sp; cur.ranges[n] = [sp.lo, sp.hi];
+  });
+  pad.classList.toggle('padoff', cur.padOff);
   lastSent = {}; armed = false; manual = {}; manualQ = {}; shown = {};
   buildField(); buildPanels(); renderTabs(); renderEdit(); renderFlow();
 }
 function setFromBlock(live) {   // no tones yet: all five start as the block is now
   const set = { modelName: live.label, params: {}, regions: {} };
   live.names.forEach((n, k) => {
+    if (!n) return;                                  // a knob the block doesn't use (NAM: Elektrik's Bias)
     const t = live.types[k];
     if (t === 'float' || t === 'int' || t === 'bool') set.params[n] = { behavior: t === 'float' ? 'interpolate' : 'quantize' };
-    if (live.nam && n === 'Master') set.params[n] = { behavior: 'exclude' };   // NAM's Model knob: the capture
   });
   KEYS.forEach((k, i) => {
     set.regions[k] = { name: SLOTS[i].where };
@@ -714,11 +724,12 @@ function draw() {
 
 // ---- input ----
 function arm() {
+  if (cur && cur.padOff) { unitMsg = 'NAM A2 Lite: turn its knobs directly (the pad leaves it alone)'; return false; }
   armed = true; unitMsg = '';
   if (Object.keys(manual).length) { manual = {}; Object.values(pRows).forEach(r => r.el.classList.remove('manual')); }
 }
 function setTargetFromEvent(e) { const r = pad.getBoundingClientRect(); [tgt.x, tgt.y] = fromPx(e.clientX - r.left, e.clientY - r.top); }
-pad.addEventListener('pointerdown', e => { arm(); dragging = true; pad.setPointerCapture(e.pointerId); setTargetFromEvent(e); pad.focus(); });
+pad.addEventListener('pointerdown', e => { if (arm() === false) return; dragging = true; pad.setPointerCapture(e.pointerId); setTargetFromEvent(e); pad.focus(); });
 pad.addEventListener('pointermove', e => { if (dragging) setTargetFromEvent(e); });
 function release() {
   if (!dragging) return;
@@ -746,9 +757,9 @@ function nearest(x, y) {
 pad.addEventListener('keydown', e => {
   const step = e.shiftKey ? 0.2 : 0.05;
   const mv = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[e.key];
-  if (mv) { arm(); tgt.x = clamp(tgt.x + mv[0]); tgt.y = clamp(tgt.y + mv[1]); e.preventDefault(); return; }
+  if (mv) { if (arm() === false) return; tgt.x = clamp(tgt.x + mv[0]); tgt.y = clamp(tgt.y + mv[1]); e.preventDefault(); return; }
   const n = parseInt(e.key, 10);
-  if (n >= 1 && n <= 5) { arm(); tgt.x = SLOTS[n - 1].x; tgt.y = SLOTS[n - 1].y; e.preventDefault(); }
+  if (n >= 1 && n <= 5) { if (arm() === false) return; tgt.x = SLOTS[n - 1].x; tgt.y = SLOTS[n - 1].y; e.preventDefault(); }
 });
 
 // ---- side panels ----
@@ -781,11 +792,13 @@ function buildPanels() {
 // ---- turning the knobs yourself: the value goes to the unit (connected) and stays until the pad moves again ----
 let manual = {}, shown = {}, manualQ = {}, manualBusy = false;
 function knobStep(n) {
+  if (cur.namK[n]) return cur.namK[n].step;
   const k = cur.kinds[n], [lo, hi] = cur.ranges[n];
   if (k === 'unit') return 0.005;
   return cur.disp && cur.disp[n] !== undefined ? (hi - lo) * 0.005 : Math.max(hi - lo, Math.abs(hi) * 0.5, 1) * 0.005;
 }
 function clampVal(n, v) {
+  const sp = cur.namK[n]; if (sp) { v = Math.max(sp.lo, Math.min(sp.hi, v)); return sp.snap ? sp.snap(v) : v; }
   const k = cur.kinds[n], [lo, hi] = cur.ranges[n], known = cur.disp && cur.disp[n] !== undefined;
   if (k === 'unit') return Math.max(0, Math.min(1, v));
   if (k === 'int') return known ? Math.max(lo, Math.min(hi, Math.round(v))) : Math.max(0, Math.round(v));
@@ -793,6 +806,7 @@ function clampVal(n, v) {
 }
 function typedToValue(n, a) {   // what you type is in the unit shown: 0-10, %, ms, s, kHz
   const k = cur.kinds[n], dt = (cur.disp && cur.disp[n]) || '', t = String(a).trim().toLowerCase(), x = parseFloat(t);
+  if (cur.namK[n] && cur.namK[n].typed) { const r = cur.namK[n].typed(t); return r === null || isNaN(r) ? null : r; }
   if (isNaN(x)) return null;
   if (k === 'unit') return x / 10;
   if (/percent/.test(dt)) return x / 100;
@@ -827,6 +841,11 @@ function flushManual() {
 }
 function knobInput(d, n) {
   const k = cur.kinds[n];
+  if (cur.namK[n] && cur.namK[n].toggle) {          // NAM's Polarity: click to flip
+    d.classList.add('kbool');
+    d.onclick = () => setManual(n, cur.namK[n].toggle(manual[n] !== undefined ? manual[n] : shown[n]));
+    return;
+  }
   if (k === 'bool') {
     d.classList.add('kbool');
     d.onclick = () => setManual(n, !(manual[n] !== undefined ? manual[n] : shown[n]));
@@ -842,7 +861,7 @@ function knobInput(d, n) {
     const dy = y0 - e.clientY;
     if (Math.abs(dy) < 2 && !moved) return;
     moved = true;
-    const v = k === 'int' ? v0 + Math.round(dy / 14) : v0 + dy * knobStep(n) * (e.shiftKey ? 0.2 : 1);
+    const v = k === 'int' ? v0 + Math.round(dy / 14) : cur.namK[n] && cur.namK[n].px ? v0 + Math.round(dy / cur.namK[n].px) * knobStep(n) : v0 + dy * knobStep(n) * (e.shiftKey ? 0.2 : 1);
     if (v !== manual[n]) setManual(n, clampVal(n, v));
   });
   const up = () => { y0 = null; };
@@ -850,18 +869,19 @@ function knobInput(d, n) {
   d.addEventListener('wheel', e => {
     e.preventDefault();
     const base = manual[n] !== undefined ? manual[n] : shown[n], dir = e.deltaY < 0 ? 1 : -1;
-    setManual(n, clampVal(n, k === 'int' ? base + dir : base + dir * knobStep(n) * 4));
+    setManual(n, clampVal(n, k === 'int' ? base + dir : base + dir * knobStep(n) * (cur.namK[n] && cur.namK[n].px ? 1 : 4)));
   }, { passive: false });
   d.addEventListener('dblclick', () => {
     const now = manual[n] !== undefined ? manual[n] : shown[n];
     const [lo, hi] = cur.ranges[n], known = cur.disp && cur.disp[n] !== undefined;
-    const a = prompt(`${n}${k === 'unit' ? ' (0 to 10)' : known ? ` (${fmt(n, lo)} to ${fmt(n, hi)})` : ''}`, fmt(n, now));
+    const a = prompt(`${n}${k === 'unit' ? ' (0 to 10)' : known || cur.namK[n] ? ` (${fmt(n, lo)} to ${fmt(n, hi)})` : ''}`, fmt(n, now));
     if (a === null || a.trim() === '') return;
     const v = typedToValue(n, a); if (v === null) return;
     setManual(n, clampVal(n, v));
   });
 }
 function fmt(n, v) {
+  if (cur.namK && cur.namK[n]) return cur.namK[n].fmt(v);
   const k = cur.kinds[n], dt = (cur.disp && cur.disp[n]) || '';
   if (k === 'bool') return v ? 'on' : 'off';
   if (k === 'int') return String(Math.round(v));
@@ -874,6 +894,7 @@ function fmt(n, v) {
   return Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(Math.abs(v) >= 10 ? 1 : 2);
 }
 function frac(n, v) {
+  if (cur.namK[n]) { const sp = cur.namK[n]; return (v - sp.lo) / (sp.hi - sp.lo); }
   const k = cur.kinds[n];
   if (k === 'bool') return v ? 1 : 0;
   if (k === 'unit') return v;
@@ -1257,13 +1278,54 @@ const STD_NAMES = ['Drive', 'Bass', 'Mid', 'Treble', 'Presence', 'ChVol', 'Maste
 // The NAM firmware puts NAM A2 Lite in Elektrik's place (model 27): same knob slots, other meanings, and Master
 // picks the capture. So that block never gets Elektrik's tones: its own set starts from the block, Master fixed.
 const NAM_MODEL = 27, NAM_ID = '*nam-a2-lite';
+// NAM A2 Lite (ToneShift / nocaseguy builds) sits in a stock model's place: POD Go Line 6 Elektrik (27), HX Effects
+// Xenomorph Fuzz Mono (555). The firmware reports the same version and build as stock, so the user says which: kept
+// per unit on this computer.
+const namHost = () => !pg || !pg.device ? null : !isHelix() ? NAM_MODEL : pg.device.name === 'HX Effects' ? 555 : null;
+const namKey = () => 'morfx-namfw-' + (pg && pg.device ? pg.device.name : '');
+function namFw() { try { const v = localStorage.getItem(namKey()); return v === '1' ? true : v === '0' ? false : null; } catch (e) { return null; } }
+function setNamFw(on) { try { localStorage.setItem(namKey(), on ? '1' : '0'); } catch (e) {} }
+const isNam = b => namHost() !== null && namFw() === true && b && b.model === namHost();
+// the host model's knob slots, in the unit's order -> NAM's knob and how it reads (pod-go-nam-lite ELEKTRIK_LAYOUT;
+// hx-stomp-nam-lite EQ_FX_PARAMS). null: a slot NAM doesn't use.
+const NAM_KNOBS = {
+  podgo: [['Input', 'db20'], ['Bass', 'db12'], ['Mid', 'db12'], ['Treble', 'db12'], ['High Cut', 'cut'], ['Output', 'unit'],
+          ['Model', 'slotPG'], ['Mid Freq', 'hzlog'], ['Q', 'q3f'], null, ['Polarity', 'polf']],
+  helix: [['Input', 'db20'], ['Treble', 'db12'], ['Output', 'unit'], ['Polarity', 'poli'], ['Bass', 'db12'], ['Mid', 'db12'],
+          ['Model', 'slotHX'], ['Mid Freq', 'hz'], ['Q', 'q3i'], ['High Cut', 'cut']] };
+const NUM = t => { const x = parseFloat(t); return isNaN(x) ? null : /k/.test(t) ? x * 1000 : x; };
+const sdb = x => (x > 0.05 ? '+' : '') + x.toFixed(1) + ' dB', shz = f => f >= 1000 ? (f / 1000).toFixed(2) + ' kHz' : Math.round(f) + ' Hz';
+const QS = ['0.7', '1.4', '2.8'], qIdx = t => { const x = parseFloat(t); return isNaN(x) ? null : [0.7, 1.4, 2.8].reduce((b, q, i, a) => Math.abs(q - x) < Math.abs(a[b] - x) ? i : b, 0); };
+const NAMK = {
+  db20: { lo: 0, hi: 1, step: 0.005, fmt: v => sdb((v - 0.5) * 40), typed: t => { const x = NUM(t); return x === null ? null : x / 40 + 0.5; } },
+  db12: { lo: 0, hi: 1, step: 0.005, fmt: v => sdb((v - 0.5) * 24), typed: t => { const x = NUM(t); return x === null ? null : x / 24 + 0.5; } },
+  unit: { lo: 0, hi: 1, step: 0.005, fmt: v => (v * 10).toFixed(1), typed: t => { const x = NUM(t); return x === null ? null : x / 10; } },
+  cut: { lo: 0, hi: 1, step: 0.005, fmt: v => v >= 0.995 ? 'Off' : (v * 10).toFixed(1), typed: t => /off/.test(t) ? 1 : (NUM(t) === null ? null : NUM(t) / 10) },
+  slotPG: { lo: 0, hi: 1, step: 1 / 127, px: 8, snap: v => Math.round(v * 127) / 127, fmt: v => 'IR ' + (Math.round(v * 127) + 1), typed: t => { const x = NUM(t.replace(/^ir\s*/, '')); return x === null ? null : (Math.round(x) - 1) / 127; } },
+  slotHX: { lo: 1, hi: 128, step: 1, px: 8, snap: v => Math.round(v), fmt: v => 'IR ' + Math.floor(v), typed: t => NUM(t.replace(/^ir\s*/, '')) },
+  hzlog: { lo: 0, hi: 1, step: 0.005, fmt: v => shz(150 * 20 ** v), typed: t => { const x = NUM(t); return x === null ? null : Math.log(Math.max(150, Math.min(3000, x)) / 150) / Math.log(20); } },
+  hz: { lo: 150, hi: 3000, step: 14.25, fmt: shz, typed: NUM },
+  q3f: { lo: 0, hi: 1, step: 1 / 3, px: 20, snap: v => (Math.min(2, Math.floor(v * 3)) + 0.5) / 3, fmt: v => QS[Math.min(2, Math.floor(v * 3))], typed: t => { const i = qIdx(t); return i === null ? null : (i + 0.5) / 3; } },
+  q3i: { lo: 0, hi: 2, step: 1, px: 20, snap: v => Math.round(v), fmt: v => QS[Math.max(0, Math.min(2, Math.round(v)))], typed: qIdx },
+  polf: { lo: 0, hi: 1, step: 1, toggle: v => v > 0.5 ? 0 : 1, fmt: v => v > 0.5 ? 'Inverted' : 'Normal' },
+  poli: { lo: 0, hi: 1, step: 1, toggle: v => v ? 0 : 1, fmt: v => v ? 'Inverted' : 'Normal' } };
 let fw = null, namSeen = false;   // the unit's firmware (read once on connect); a NAM A2 Lite block seen in this preset
 function showFw() {
   const el = document.getElementById('unitFw');
   if (!fw || !fw.version) { el.hidden = true; return; }
-  el.textContent = `Firmware ${fw.version}` + (fw.sixSnap ? ' · 6 snapshots' : '') + (namSeen ? ' · NAM' : '');
-  el.title = `Build ${fw.build || '?'}` + (fw.sixSnap ? '. Six-snapshot firmware: it sent snapshots 5 and 6.' : '') +
-    (namSeen ? ' NAM A2 Lite is in this preset (model 27, Elektrik on stock firmware).' : '');
+  const nf = namFw(), host = namHost() !== null;
+  el.innerHTML = escapeHtml(`Firmware ${fw.version}` + (fw.sixSnap ? ' · 6 snapshots' : '')) +
+    (host && (nf !== null || namSeen) ? ` · <button type="button" class="linkish" id="namFwBtn">${nf === true ? 'NAM firmware' : nf === false ? 'stock (no NAM)' : 'NAM firmware?'}</button>` : '');
+  el.title = `Build ${fw.build || '?'}` + (fw.sixSnap ? '. Six-snapshot firmware: it sent snapshots 5 and 6.' : '');
+  const btn = document.getElementById('namFwBtn');
+  if (btn) {
+    const other = isHelix() ? 'Xenomorph Fuzz Mono' : 'Line 6 Elektrik';
+    btn.title = `Does this unit run NAM A2 Lite firmware? NAM takes ${other}'s place, and the unit can't say which it has. Click to change.`;
+    btn.onclick = () => {
+      const on = confirm(`Is this ${pg.device.name} running the NAM A2 Lite firmware?\n\nOK: yes, show ${other} as NAM A2 Lite, with NAM's knobs.\nCancel: no, it's stock firmware.`);
+      setNamFw(on); scan(cur && cur.live && cur.live.pos);
+    };
+  }
   el.hidden = false;
 }
 const isHelix = () => !!(pg && pg.device && pg.device.family === 'helix');
@@ -1665,12 +1727,13 @@ function renderPicker() {
   const room = dspNow === null ? null : 100 - dspNow + mdOpts.freed;
   let html = '';
   cats.forEach(c => c.subs.forEach(sub => {
-    const ms = sub.models.filter(m => m[1] && (!q2 || m[1].toLowerCase().includes(q2)));
+    const ms = sub.models.filter(m => m[1] && (!q2 || m[1].toLowerCase().includes(q2) || (namFw() === true && m[0] === namHost() && 'nam a2 lite'.includes(q2))));
     if (!ms.length) return;
     if (c.subs.length > 1 || q2) html += `<div class="md-sub">${escapeHtml(q2 ? c.name + ' · ' + sub.name : sub.name)}</div>`;
     html += ms.map(m => {
       const fits = room === null || m[2] === null || m[2] <= room + 1e-6;
-      return `<button type="button" class="ghost" data-n="${m[0]}"${fits ? '' : ' disabled title="Not enough DSP left for this model"'}>${escapeHtml(m[1])}<small>DSP ${m[2] !== null ? m[2] + '%' : '?'}${fits ? '' : ' · won\'t fit'}</small></button>`;
+      const nm = namFw() === true && m[0] === namHost() ? 'NAM A2 Lite' : m[1];
+      return `<button type="button" class="ghost" data-n="${m[0]}"${fits ? '' : ' disabled title="Not enough DSP left for this model"'}>${escapeHtml(nm)}<small>DSP ${m[2] !== null ? m[2] + '%' : '?'}${fits ? '' : ' · won\'t fit'}</small></button>`;
     }).join('');
   }));
   document.getElementById('mdList').innerHTML = html || '<p class="status">No models match.</p>';
@@ -1696,9 +1759,10 @@ async function scanNow(keepPos) {
     info.symbol = d.symbol; info.names = d.names;
     info.label = set ? labelOf(d.symbol) : d.symbol ? (bySym(modelNames, d.symbol) || prettySymbol(d.symbol)) : `model ${info.model}`;
     info.amp = d.symbol ? /^HD2_(Amp|Preamp)/.test(d.symbol) : info.category === 17;
+    if (isNam(info)) info.label = 'NAM A2 Lite';
     blocks.push(info);
   }
-  namSeen = !isHelix() && blocks.some(b => b.model === NAM_MODEL);
+  namSeen = namHost() !== null && blocks.some(b => b.model === namHost());
   routing = {};
   if (isHelix() && pg.routing) {
     const g = pg.device.grid || 20, dsps = [...new Set((pg.device.slots || []).map(p => Math.floor(p / g)))];
@@ -1719,19 +1783,20 @@ async function scanNow(keepPos) {
   chooseBlock(pick);
 }
 function chooseBlock(b) {
-  const index = {};
-  b.names.forEach((n, k) => index[n] = k);
-  const live = { pos: b.pos, model: b.model, index, names: b.names, types: b.types, values: b.values.slice(), original: b.values.slice(), label: b.label };
+  const index = {}, nam = isNam(b);
+  const names = nam ? NAM_KNOBS[isHelix() ? 'helix' : 'podgo'].slice(0, b.values.length).map(e => e ? e[0] : null) : b.names;
+  names.forEach((n, k) => { if (n) index[n] = k; });
+  const live = { pos: b.pos, model: b.model, index, names, types: b.types, values: b.values.slice(), original: b.values.slice(), label: b.label };
   let id = b.symbol, label = b.label;
-  if (b.model === NAM_MODEL && !isHelix()) {                 // on the NAM firmware this slot is NAM A2 Lite, not Elektrik
-    id = NAM_ID; label = 'NAM A2 Lite (or Elektrik)'; live.nam = true;
+  if (nam) {                                        // NAM A2 Lite: its own knobs, no pad
+    id = NAM_ID; label = 'NAM A2 Lite';
+    live.nam = Object.fromEntries(NAM_KNOBS[isHelix() ? 'helix' : 'podgo'].filter(Boolean));
   }
   else if (!id) { id = GENERIC_ID; label = 'Default tones'; }            // no model list: an amp, the usual knobs
 
   useSet(id, label, live);
   connEl.innerHTML = `<b>Connected</b> · ${escapeHtml(pg.device ? pg.device.name : 'POD Go')} · ${escapeHtml(label)} in slot ${posLabel(b.pos)}` +
-    (live.nam ? " · with NAM firmware the knobs are NAM's (Master is the capture and stays put)" : '') +
-    (b.symbol ? '' : ' · <b>knob order assumed</b>') + ' · move the pad to take over the block.';
+    (b.symbol ? '' : ' · <b>knob order assumed</b>') + (live.nam ? ' · turn its knobs to edit it (Model = the IR slot holding the capture).' : ' · move the pad to take over the block.');
   document.getElementById('restore').hidden = false; document.getElementById('grab').hidden = false;
 }
 
