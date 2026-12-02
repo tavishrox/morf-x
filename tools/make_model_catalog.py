@@ -44,26 +44,45 @@ def family(res, catalogue, symfile):
                 return number[c], c
         return None, None
 
-    def models(lst):
+    names = {}                   # HX Edit's Stereo folders point back at the mono entry ({"id", "use_subcategory"}, no name)
+    for c in cat['categories']:
+        for lst in [c.get('models')] + [x.get('models') for x in c.get('subcategories') or []]:
+            for m in lst or []:
+                if m.get('name'):
+                    names.setdefault(m.get('id'), m['name'])
+
+    def models(lst, stereo_sub=False, twins=True):
         out, seen = [], set()
         for m in lst or []:
-            n, s = num(m.get('id', ''))
+            mid = m.get('id', '')
+            name = m.get('name') or names.get(mid)
+            if stereo_sub:       # a Stereo folder: the stereo model, under the model's own name
+                base = re.sub('(Mono|Stereo)$', '', mid)
+                s = next((c for c in (base + 'Stereo', mid + 'Stereo', mid) if c in number), None)
+                n = number.get(s) if s else None
+            else:
+                n, s = num(mid)
             if n is None or n in seen:
                 continue
             seen.add(n)
-            out.append([n, m.get('name', s), (load_st if s.endswith('Stereo') else load).get(m['id'], load.get(s)), s])
-            # the catalogue lists a mono model once; its stereo twin is its own model on the unit
+            out.append([n, name or s, (load_st if s.endswith('Stereo') else load).get(mid, load.get(s)) if not stereo_sub
+                        else load_st.get(mid, load.get(s)), s])
+            if not twins:
+                continue
+            # no Stereo folder in this category: the stereo twin is listed after its mono model
             base = re.sub('(Mono|Stereo)$', '', s)
             for twin in (base + 'Stereo',):
                 if twin != s and twin in number and number[twin] not in seen:
                     seen.add(number[twin])
-                    out.append([number[twin], m.get('name', s) + ' (stereo)', load.get(twin, load_st.get(m['id'], load_st.get(s))), twin])
+                    out.append([number[twin], (name or s) + ' (stereo)', load.get(twin, load_st.get(mid, load_st.get(s))), twin])
         return out
 
     cats = []
     for c in cat['categories']:
+        subl = c.get('subcategories') or []
+        has_st = any('stereo' in (x.get('name') or '').lower() for x in subl)
         subs = [{'name': c.get('name'), 'models': models(c.get('models'))}] if c.get('models') else \
-               [{'name': s.get('name'), 'models': models(s.get('models'))} for s in c.get('subcategories') or []]
+               [{'name': x.get('name'), 'models': models(x.get('models'), 'stereo' in (x.get('name') or '').lower(), not has_st)} for x in subl]
         subs = [s for s in subs if s['models']]
         if subs:
             cats.append({'id': c.get('id'), 'name': c.get('name'), 'color': c.get('color'), 'subs': subs})

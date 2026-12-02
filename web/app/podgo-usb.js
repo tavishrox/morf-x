@@ -504,6 +504,16 @@
     var dev = this.device || {}, g = dev.grid || 20;
     return this.ed.request(0x2f, new Map([[0x62, dsp * g + (col === "end" ? g - 1 : col)]]), 8000);
   };
+  // The unit's User IR slots (librarian command 0x0d, as HX Edit's updateIRCache): [{slot 1-based, name}].
+  // NAM captures live in these slots. Read only.
+  PodGo.prototype.irList = async function () {
+    var r = await this.lib.request(0x0d, new Map(), 8000), out = [];
+    (Array.isArray(r) ? r : []).forEach(function (e) {
+      if (!(e instanceof Map)) return;
+      var n = e.get(0x6d); out.push({ slot: e.get(0x70) + 1, name: n instanceof Uint8Array ? text(n) : String(n == null ? "" : n) });
+    });
+    return out;
+  };
   PodGo.prototype.blockOn = function (pos, on) {             // 0x29 {pos, 0x3b on}
     return this.ed.request(0x29, new Map([[0x62, pos], [0x3b, !!on]]), 5000);
   };

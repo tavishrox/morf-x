@@ -217,6 +217,7 @@ label.chk { display: flex; gap: 8px; align-items: center; font-size: 14px; color
 .flow.can-drag .fb:not(.empty) { cursor: grab; }
 .fb.empty.sel { opacity: 1; border-style: dashed; }
 .modeldlg { width: min(760px, 94vw); max-height: 86vh; padding: 20px 22px; border-radius: 16px; border: 1px solid var(--rule); background: var(--panel); color: var(--ink); }
+.md-list button.cur { border-color: var(--accent); color: var(--accent); }
 .modeldlg::backdrop { background: #0008; }
 .modeldlg h2 { margin: 0 0 2px; font-size: 20px; }
 .modeldlg input[type=search] { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--rule); background: var(--night); color: var(--ink); font: 400 15px var(--body); }
@@ -374,6 +375,14 @@ kbd { font: 12px var(--mono); border: 1px solid var(--rule); border-bottom-width
     <div class="md-list" id="mdList"></div>
     <p class="status" id="mdDsp"></p>
     <div class="row"><button class="ghost" id="mdCancel" type="button">Cancel</button></div>
+  </dialog>
+
+  <dialog id="irDlg" class="savedlg modeldlg">
+    <h2>Choose a NAM capture</h2>
+    <p class="status">Captures are the unit's User IR slots (import a converted capture as an IR in HX Edit / POD Go Edit).</p>
+    <input type="search" id="irSearch" placeholder="Search captures" autocomplete="off">
+    <div class="md-list" id="irList"></div>
+    <div class="row"><button class="ghost" id="irCancel" type="button">Cancel</button></div>
   </dialog>
 
   <div class="main">
@@ -618,6 +627,45 @@ function useSet(id, label, live) {
   lastSent = {}; armed = false; manual = {}; manualQ = {}; shown = {};
   buildField(); buildPanels(); renderTabs(); renderEdit(); renderFlow();
 }
+// ---- NAM captures: the unit's User IR slots, by name (read once per connection) ----
+let irs = null;
+async function loadIrs() {
+  if (irs || !pg || !pg.irList) return irs;
+  try { irs = await q(() => pg.irList()); } catch (e) { irs = []; console.debug('IR list', e); }
+  return irs;
+}
+function capName(slot) { const r = irs && irs.find(x => x.slot === slot); return r ? r.name : ''; }
+function namTitle() {                              // the chip shows the capture playing
+  if (!cur || !cur.padOff || !cur.live) return;
+  const sp = cur.namK.Model, v = manual.Model !== undefined ? manual.Model : cur.live.values[cur.live.index.Model];
+  if (!sp || v === undefined) return;
+  const slot = sp.slot(v), nm = capName(slot);
+  document.getElementById('lcdChip').textContent = `NAM A2 Lite · ${slot}${nm ? ' ' + nm : irs ? ' (empty slot)' : ''}`;
+}
+const irDlg = document.getElementById('irDlg');
+async function openIrPicker(n) {
+  const sp = cur.namK[n]; if (!sp) return;
+  document.getElementById('irList').innerHTML = '<p class="status">Reading the unit\'s IR slots…</p>';
+  document.getElementById('irSearch').value = '';
+  irDlg.showModal();
+  await loadIrs(); renderIrs();
+}
+function renderIrs() {
+  const n = 'Model', sp = cur.namK[n]; if (!sp) return;
+  const now = sp.slot(manual[n] !== undefined ? manual[n] : cur.live.values[cur.live.index[n]]);
+  const t = document.getElementById('irSearch').value.trim().toLowerCase();
+  const list = (irs || []).filter(r => r.name && (!t || r.name.toLowerCase().includes(t) || String(r.slot) === t));
+  document.getElementById('irList').innerHTML = list.length ? list.map(r =>
+    `<button type="button" class="ghost${r.slot === now ? ' cur' : ''}" data-slot="${r.slot}">${escapeHtml(r.name)}<small>IR ${r.slot}${r.slot === now ? ' · playing' : ''}${/^nam/i.test(r.name) ? '' : ''}</small></button>`).join('')
+    : `<p class="status">${irs && irs.length ? 'No captures match.' : 'No IRs on the unit, or it couldn\'t list them.'}</p>`;
+}
+document.getElementById('irSearch').oninput = renderIrs;
+document.getElementById('irList').addEventListener('click', e => {
+  const b = e.target.closest('[data-slot]'); if (!b) return;
+  irDlg.close();
+  setManual('Model', cur.namK.Model.raw(+b.dataset.slot)); namTitle();
+});
+document.getElementById('irCancel').onclick = () => irDlg.close();
 function setFromBlock(live) {   // no tones yet: all five start as the block is now
   const set = { modelName: live.label, params: {}, regions: {} };
   live.names.forEach((n, k) => {
@@ -777,6 +825,7 @@ function buildPanels() {
   document.getElementById('nowTitle').textContent = cur.live ? 'Block now' : 'Tones';
   const colour = 'var(--accent)', chip = document.getElementById('lcdChip');   // our theme, not the unit's block colours
   chip.textContent = cur.label; chip.style.setProperty('--c', colour);
+  if (cur.padOff) setTimeout(namTitle, 0);
   pEl.style.setProperty('--c', colour);
   // every knob at once, five to a row (a row is one of the unit's pages)
   const show = cur.names, cells = Math.max(5, Math.ceil(show.length / 5) * 5);
@@ -841,6 +890,17 @@ function flushManual() {
 }
 function knobInput(d, n) {
   const k = cur.kinds[n];
+  if (cur.namK[n] && cur.namK[n].pick) {            // NAM's Model: click for the list of captures; the wheel steps a slot
+    d.classList.add('kbool');
+    d.title = 'Click to choose a capture · scroll to step one slot';
+    d.onclick = () => openIrPicker(n);
+    d.addEventListener('wheel', e => {
+      e.preventDefault();
+      const base = manual[n] !== undefined ? manual[n] : shown[n];
+      setManual(n, clampVal(n, base + (e.deltaY < 0 ? 1 : -1) * knobStep(n))); namTitle();
+    }, { passive: false });
+    return;
+  }
   if (cur.namK[n] && cur.namK[n].toggle) {          // NAM's Polarity: click to flip
     d.classList.add('kbool');
     d.onclick = () => setManual(n, cur.namK[n].toggle(manual[n] !== undefined ? manual[n] : shown[n]));
@@ -1301,8 +1361,10 @@ const NAMK = {
   db12: { lo: 0, hi: 1, step: 0.005, fmt: v => sdb((v - 0.5) * 24), typed: t => { const x = NUM(t); return x === null ? null : x / 24 + 0.5; } },
   unit: { lo: 0, hi: 1, step: 0.005, fmt: v => (v * 10).toFixed(1), typed: t => { const x = NUM(t); return x === null ? null : x / 10; } },
   cut: { lo: 0, hi: 1, step: 0.005, fmt: v => v >= 0.995 ? 'Off' : (v * 10).toFixed(1), typed: t => /off/.test(t) ? 1 : (NUM(t) === null ? null : NUM(t) / 10) },
-  slotPG: { lo: 0, hi: 1, step: 1 / 127, px: 8, snap: v => Math.round(v * 127) / 127, fmt: v => 'IR ' + (Math.round(v * 127) + 1), typed: t => { const x = NUM(t.replace(/^ir\s*/, '')); return x === null ? null : (Math.round(x) - 1) / 127; } },
-  slotHX: { lo: 1, hi: 128, step: 1, px: 8, snap: v => Math.round(v), fmt: v => 'IR ' + Math.floor(v), typed: t => NUM(t.replace(/^ir\s*/, '')) },
+  slotPG: { lo: 0, hi: 1, step: 1 / 127, px: 8, pick: true, snap: v => Math.round(v * 127) / 127, slot: v => Math.round(v * 127) + 1, raw: n => (n - 1) / 127,
+            fmt: v => 'IR ' + (Math.round(v * 127) + 1), typed: t => { const x = NUM(t.replace(/^ir\s*/, '')); return x === null ? null : (Math.round(x) - 1) / 127; } },
+  slotHX: { lo: 1, hi: 128, step: 1, px: 8, pick: true, snap: v => Math.round(v), slot: v => Math.floor(v), raw: n => n,
+            fmt: v => 'IR ' + Math.floor(v), typed: t => NUM(t.replace(/^ir\s*/, '')) },
   hzlog: { lo: 0, hi: 1, step: 0.005, fmt: v => shz(150 * 20 ** v), typed: t => { const x = NUM(t); return x === null ? null : Math.log(Math.max(150, Math.min(3000, x)) / 150) / Math.log(20); } },
   hz: { lo: 150, hi: 3000, step: 14.25, fmt: shz, typed: NUM },
   q3f: { lo: 0, hi: 1, step: 1 / 3, px: 20, snap: v => (Math.min(2, Math.floor(v * 3)) + 0.5) / 3, fmt: v => QS[Math.min(2, Math.floor(v * 3))], typed: t => { const i = qIdx(t); return i === null ? null : (i + 0.5) / 3; } },
@@ -1795,6 +1857,7 @@ function chooseBlock(b) {
   else if (!id) { id = GENERIC_ID; label = 'Default tones'; }            // no model list: an amp, the usual knobs
 
   useSet(id, label, live);
+  if (live.nam) loadIrs().then(namTitle);
   connEl.innerHTML = `<b>Connected</b> · ${escapeHtml(pg.device ? pg.device.name : 'POD Go')} · ${escapeHtml(label)} in slot ${posLabel(b.pos)}` +
     (b.symbol ? '' : ' · <b>knob order assumed</b>') + (live.nam ? ' · turn its knobs to edit it (Model = the IR slot holding the capture).' : ' · move the pad to take over the block.');
   document.getElementById('restore').hidden = false; document.getElementById('grab').hidden = false;
@@ -1815,7 +1878,7 @@ function afterDisconnect() {
   document.getElementById('refresh').hidden = true;
   plField.hidden = true;
   document.getElementById('unitPic').hidden = true;
-  fw = null; namSeen = false; document.getElementById('unitFw').hidden = true;
+  fw = null; namSeen = false; irs = null; document.getElementById('unitFw').hidden = true;
   document.getElementById('restore').hidden = true; document.getElementById('grab').hidden = true;
   fillPicker(cur && cur.id);
 }
