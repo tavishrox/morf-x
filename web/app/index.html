@@ -223,6 +223,19 @@ label.chk { display: flex; gap: 8px; align-items: center; font-size: 14px; color
 .askdlg input { width: 100%; margin-bottom: 14px; }
 .askdlg .row { display: flex; gap: 10px; justify-content: flex-end; }
 .askdlg::backdrop { background: #0008; }
+.head-btns { display: flex; gap: 8px; }
+.favdlg { width: min(620px, 94vw); }
+.favdlg h2 { margin: 0 0 4px; }
+.fav-save { display: flex; gap: 8px; margin: 12px 0; }
+.fav-save input { flex: 1; }
+.fav-list { display: grid; gap: 6px; max-height: 50vh; overflow: auto; margin-bottom: 14px; }
+.fav { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 8px; }
+.fav b { flex: 1; font-weight: 600; }
+.fav small { color: var(--muted); font: 11px "IBM Plex Mono", monospace; }
+.fav select { font-size: 12px; padding: 4px; width: 150px; flex: none; }
+.fav b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fav button, .fav small { white-space: nowrap; flex: none; }
+.fav .x { padding: 4px 9px; }
 .setdlg { display: none; }
 .setdlg[open] { display: grid; gap: 10px; }
 .setdlg h2, #fbDlg h2 { margin: 0 0 4px; }
@@ -427,6 +440,13 @@ kbd { font: 12px var(--mono); border: 1px solid var(--rule); border-bottom-width
     <pre class="fb-info" id="fbInfo"></pre>
     <div class="row"><button class="ghost" id="fbClose" type="button">Close</button><button class="ghost" id="fbCopy" type="button">Copy</button><a class="btn" id="fbMail" href="#">Email it</a></div>
   </dialog>
+  <dialog id="favDlg" class="savedlg askdlg favdlg">
+    <h2 id="favTitle">Favourites</h2>
+    <p class="status" id="favHint"></p>
+    <div class="fav-save"><input type="text" id="favName" maxlength="32" placeholder="Name, e.g. Edge of breakup"><button id="favSave" type="button">Save as favourite</button></div>
+    <div class="fav-list" id="favList"></div>
+    <div class="row"><button class="ghost" id="favClose" type="button">Close</button></div>
+  </dialog>
   <dialog id="askDlg" class="savedlg askdlg">
     <p id="askMsg"></p>
     <input type="text" id="askText" autocomplete="off" hidden>
@@ -458,7 +478,7 @@ kbd { font: 12px var(--mono); border: 1px solid var(--rule); border-bottom-width
         <div class="weights" id="weights"></div>
       </section>
       <section class="panel">
-        <div class="panel-head"><h2 id="nowTitle">Block now</h2><button id="editOpen" class="ghost small">Edit tones</button></div>
+        <div class="panel-head"><h2 id="nowTitle">Block now</h2><span class="head-btns"><button id="favOpen" class="ghost small" title="Save this block's settings, recall them later">Favourites</button><button id="editOpen" class="ghost small">Edit tones</button></span></div>
         <div class="lcd">
           <div class="lcd-head"><span class="lcd-chip" id="lcdChip">Block</span><span class="lcd-page" id="lcdPage"></span></div>
           <div class="params" id="params"></div>
@@ -573,7 +593,9 @@ let defaults = {};          // symbol -> { set, category } from focus-defaults.j
 let byModel = [];           // the unit's model number -> { symbol, params } for the models in focus-defaults.json
 let helixByModel = [];      // the same for the Helix family, every model, from focus-helix.json
 let mine = {};              // symbol -> set, the user's own edits
+let faves = {};             // symbol -> [{ name, values: {param: value}, at }]: saved block settings (Favourites)
 const saveMine = () => { mineDirty = true; showMine(); return store.set('mine', mine); };
+const saveFaves = () => { mineDirty = true; showMine(); return store.set('faves', faves); };
 let mineDirty = false, mineFile = null, mineFileName = '', mineSavedAt = '';
 
 // ---- the current set ----
@@ -821,6 +843,7 @@ const clamp = v => Math.max(-1, Math.min(1, v));
 // before the very edge of the pad; padFrac (set from Settings above) is the margin as a fraction of the pad's side
 const padM = () => padFrac * Math.min(W, H);
 const toPx = (x, y) => [(x + 1) / 2 * W, (1 - y) / 2 * H];   // drawing: the pad looks the same; only input uses the margin
+const toPxIn = (x, y) => { const m = padM(); return [m + (x + 1) / 2 * (W - 2 * m), m + (1 - y) / 2 * (H - 2 * m)]; };   // the cursor: where the pointer is
 const fromPx = (px, py) => { const m = padM(); return [clamp((px - m) / (W - 2 * m) * 2 - 1), clamp(1 - (py - m) / (H - 2 * m) * 2)]; };
 function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
 function buildField() {
@@ -859,7 +882,7 @@ function draw() {
     ctx.textBaseline = s.y > 0 ? 'top' : 'bottom';
     ctx.fillText(`${k + 1}  ${cur.set.regions[KEYS[k]].name}`, s.x === 0 ? px : px + (s.x < 0 ? -6 : 6), s.y > 0 ? py + 14 : py - 14);
   });
-  const [tx, ty] = toPx(tgt.x, tgt.y), [px, py] = toPx(pos.x, pos.y);
+  const [tx, ty] = toPxIn(tgt.x, tgt.y), [px, py] = toPxIn(pos.x, pos.y);   // under the pointer (held at the padding's line)
   ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(tx, ty); ctx.stroke();
   ctx.beginPath(); ctx.arc(tx, ty, 10, 0, Math.PI * 2); ctx.stroke();
@@ -1326,6 +1349,60 @@ function renderEdit() {
   });
 }
 function reopen() { useSet(cur.id, cur.label, cur.live); }
+// ---- favourites: a block's settings saved by name (per model), recalled onto the block or into one of the pad's
+// five tones. Kept in this browser/app with your tones, and in the My tones file.
+const favDlg = document.getElementById('favDlg');
+function blockNow() {                              // the block as it is now (what the knobs show)
+  const out = {};
+  cur.names.forEach(n => { const v = shown[n]; if (v === undefined) return; out[n] = cur.kinds[n] === 'bool' ? !!v : +v; });
+  return out;
+}
+function renderFaves() {
+  const list = faves[cur.id] || [], spots = !cur.padOff;
+  document.getElementById('favTitle').textContent = `Favourites · ${cur.label}`;
+  document.getElementById('favHint').textContent = (cur.live ? 'Save the block as it sounds now. ' : 'Save the current blend. ') +
+    (spots ? 'Use one on the block straight away, or put it in one of the pad\'s five tones.' : 'Use one to set the block\'s knobs.');
+  document.getElementById('favList').innerHTML = list.length ? list.map((f, i) => `<div class="fav"><b>${escapeHtml(f.name)}</b>
+      <small>${Object.keys(f.values).length} settings</small>
+      <button type="button" class="ghost small" data-use="${i}">${cur.live ? 'Use on the block' : 'Hear it'}</button>
+      ${spots ? `<select data-spot="${i}" aria-label="Put into a tone"><option value="">Put in tone…</option>${SLOTS.map((sl, k) => `<option value="${k}">${k + 1} · ${sl.where}</option>`).join('')}</select>` : ''}
+      <button type="button" class="ghost small x" data-del="${i}" title="Delete">✕</button></div>`).join('')
+    : '<p class="status">No favourites for this model yet.</p>';
+}
+document.getElementById('favOpen').onclick = () => { if (!cur) return; document.getElementById('favName').value = ''; renderFaves(); favDlg.showModal(); };
+document.getElementById('favClose').onclick = () => favDlg.close();
+document.getElementById('favSave').onclick = () => {
+  const name = document.getElementById('favName').value.trim() || `Favourite ${((faves[cur.id] || []).length) + 1}`;
+  const values = blockNow(); if (!Object.keys(values).length) return;
+  faves[cur.id] = (faves[cur.id] || []).filter(f => f.name !== name);       // the same name replaces the old one
+  faves[cur.id].push({ name, values, at: new Date().toISOString() });
+  saveFaves(); document.getElementById('favName').value = ''; renderFaves();
+};
+document.getElementById('favName').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); document.getElementById('favSave').click(); } };
+document.getElementById('favList').addEventListener('click', async e => {
+  const u = e.target.closest('[data-use]'), d = e.target.closest('[data-del]');
+  const list = faves[cur.id] || [];
+  if (u) {                                         // onto the block now: like turning each knob (the pad lets go)
+    const f = list[+u.dataset.use]; if (!f) return;
+    Object.entries(f.values).forEach(([n, v]) => { if (cur.names.includes(n)) setManual(n, clampVal(n, v)); });
+    if (cur.padOff) namTitle();
+    favDlg.close();
+  } else if (d) {
+    const f = list[+d.dataset.del]; if (!f) return;
+    if (!await ask(`Delete the favourite "${f.name}"?`, 'Delete', 'Cancel')) return;
+    list.splice(+d.dataset.del, 1); if (!list.length) delete faves[cur.id];
+    saveFaves(); renderFaves();
+  }
+});
+document.getElementById('favList').addEventListener('change', e => {
+  const sp = e.target.closest('[data-spot]'); if (!sp || sp.value === '') return;
+  const f = (faves[cur.id] || [])[+sp.dataset.spot], k = +sp.value, key = KEYS[k]; if (!f) return;
+  editSet();                                       // into tone k: its values and name
+  Object.entries(f.values).forEach(([n, v]) => { if (cur.names.includes(n)) cur.set.regions[key][n] = v; });
+  cur.set.regions[key].name = f.name;
+  saveMine(); favDlg.close(); reopen();
+  unitMsg = `"${f.name}" is now tone ${k + 1} (${SLOTS[k].where})`;
+});
 function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
 document.getElementById('capture').onclick = () => {
@@ -1365,7 +1442,7 @@ document.getElementById('resetAll').onclick = () => {
 
 const MY_KIND = 'podgo-morph-pad-my-tones';
 function myTonesJson() {
-  return JSON.stringify({ kind: MY_KIND, version: 1, saved: new Date().toISOString(), models: mine }, null, 2);
+  return JSON.stringify({ kind: MY_KIND, version: 1, saved: new Date().toISOString(), models: mine, favourites: faves }, null, 2);
 }
 function showMine() {
   const n = Object.keys(mine).length, el = document.getElementById('mineStat');
@@ -1408,6 +1485,14 @@ async function loadMyTones(text, name) {
   }
   let ok = 0;
   Object.entries(d.models).forEach(([id, set]) => { const s = normalise(set); if (s) { mine[id] = s; ok++; } });
+  if (d.favourites && typeof d.favourites === 'object') {   // favourites: add the ones not here yet (by name)
+    Object.entries(d.favourites).forEach(([id, list]) => {
+      if (!Array.isArray(list)) return;
+      faves[id] = faves[id] || [];
+      list.forEach(f => { if (f && f.name && f.values && !faves[id].some(g => g.name === f.name)) faves[id].push(f); });
+    });
+    await store.set('faves', faves);
+  }
   await saveMine();
   mineFileName = name; mineSavedAt = d.saved ? new Date(d.saved).toLocaleString() : ''; mineDirty = false; showMine();
   alert(`Loaded your tones for ${ok} model${ok === 1 ? '' : 's'}. Models not in the file are left as they were.`);
@@ -2349,6 +2434,7 @@ function onNote(m) {
     await loadDefaults();
     imported = (await store.get('imported')) || {};
     mine = (await store.get('mine')) || {};
+    faves = (await store.get('faves')) || {};
     mineFile = (await store.get('mineFile')) || null;
     const ms = (await store.get('mineSaved')) || {};
     mineFileName = ms.name || ''; mineSavedAt = ms.at || '';
