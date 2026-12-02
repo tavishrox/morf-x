@@ -229,7 +229,14 @@ label.chk { display: flex; gap: 8px; align-items: center; font-size: 14px; color
 .md-list .md-sub { grid-column: 1 / -1; font: 600 12px var(--body); color: var(--muted); margin-top: 6px; }
 .flowpanel.folded .flow, .flowpanel.folded #flowHint { display: none; }
 .flowpanel.folded .panel-head { margin-bottom: 0 !important; }
-.flow-row { display: grid; grid-template-columns: 34px repeat(var(--n), minmax(0, 1fr)); gap: 5px; align-items: stretch; }
+.flow-row { display: grid; grid-template-columns: 34px repeat(var(--n), minmax(0, 1fr)) auto; column-gap: 16px; row-gap: 5px; align-items: stretch; }
+.flow-row .out { font: 600 10.5px/1.15 "IBM Plex Mono", monospace; color: var(--accent); align-self: center; min-width: 58px; padding-left: 4px; white-space: nowrap; }
+.flow-row .out.none { color: var(--muted); opacity: 0.6; }
+.wire .node { fill: var(--night); stroke: var(--accent); stroke-width: 2; }
+.wire.top { z-index: 2; }
+.wire.top .node { pointer-events: all; cursor: ew-resize; }
+.wire.top .node:hover, .wire.top .node.dragging { fill: var(--accent); }
+.flow-row button.out { background: none; border: 0; cursor: pointer; text-align: left; text-decoration: underline dotted; text-underline-offset: 3px; }
 .flow-row .lab { font: 600 11px/1 "IBM Plex Mono", monospace; color: var(--muted); align-self: center; }
 .fb { min-height: clamp(28px, 4vh, 40px); font-size: clamp(10.5px, 0.95vw, 13px) !important; border-radius: 6px; border: 1px solid var(--rule); background: var(--night); color: var(--ink); padding: 3px 4px;
   font: 600 10.5px/1.15 "Roboto Condensed", "Arial Narrow", sans-serif; text-align: center; overflow: hidden; display: grid; place-items: center;
@@ -342,7 +349,7 @@ kbd { font: 12px var(--mono); border: 1px solid var(--rule); border-bottom-width
   </section>
 
   <section class="panel flowpanel" id="flowPanel" hidden>
-    <div class="panel-head"><h2>Signal flow</h2><span class="flow-tools"><span class="dsp" id="dspMeter" hidden><i><b></b></i><span></span></span><span class="status" id="flowHint">Click a block to work on it · double-click to turn it on/off · drag to move it</span><button type="button" class="ghost small" id="flowToggle">Hide</button></span></div>
+    <div class="panel-head"><h2>Signal flow</h2><span class="flow-tools"><span class="dsp" id="dspMeter" hidden><i><b></b></i><span></span></span><span class="status" id="flowHint">Click a block to work on it · double-click to turn it on/off · drag to move it (and the split/merge)</span><button type="button" class="ghost small" id="flowToggle">Hide</button></span></div>
     <div class="flow" id="flow"></div>
     <div class="flow-actions" id="flowActions" hidden>
       <span class="fa-what" id="faWhat"></span>
@@ -1318,7 +1325,7 @@ function renderFlow() {
       const cls = ['fb', bl.on ? '' : 'off', bl.names ? '' : 'nopad', (drag ? bl === drag.block : p === selPos) ? 'sel' : '', drag && bl === drag.block ? 'dragging' : ''].join(' ');
       const col = blockColour(bl.model), sty = col ? ` style="--bc:${col};--bi:${inkOn(col)}"` : '';
       return `<button type="button" class="${cls}${col ? ' tinted' : ''}"${sty} data-pos="${p}" data-key="${bl.pos}" title="${posLabel(p)} · ${escapeHtml(bl.label)}${bl.on ? '' : ' (off)'}"><span>${escapeHtml(shortName(bl.label))}</span></button>`;
-    }).join('') + '</div>').join('') + '</div>').join('');
+    }).join('') + outCell(r.lab) + '</div>').join('') + '</div>').join('');
   flowPanel.hidden = false;
   flowEl.classList.toggle('can-drag', canEditBlocks());
   // slide: each block moves from where it was to its new place (FLIP), so the path opens up as you drag
@@ -1334,27 +1341,94 @@ function renderFlow() {
 // ---- the signal's path: a line through each lane from input to output; on the Helix family path B branches off at
 // the split and comes back at the join (where the unit says they are), so a block in B the signal never reaches shows
 let routing = {};
+// Line 6's output names by number, as the HX Effects shows them (1 Main L/R and 6 Send 1/2 read from the unit 2026-12-02)
+const SINKS = { 1: 'Main L/R', 6: 'Send 1/2' };
+const sinkName = n => n === null || n === undefined ? '' : SINKS[n] || `Output ${n}`;
+function outCell(lab) {                            // the lane's end: where its signal goes
+  if (!isHelix()) return '<span class="out">Out</span>';
+  const rt = routing[lab[0]], b = lab.endsWith('B');
+  if (!rt) return b ? '<span class="out none"></span>' : '<span class="out">Out</span>';
+  if (b) {
+    if (!rt.splitOn) return '<span class="out none"></span>';
+    const can = canEditBlocks() ? ' data-bout="1"' : '';
+    if (!rt.joinOn) return `<${can ? 'button type="button"' : 'span'} class="out"${can} title="Path B goes to its own output (set on the unit).${can ? ' Click to merge it back into path A.' : ''}">${escapeHtml(sinkName(rt.outB) || 'own output')}</${can ? 'button' : 'span'}>`;
+    return `<${can ? 'button type="button"' : 'span'} class="out none"${can} title="Path B merges back into path A.${can ? ' Click to send it to its own output instead.' : ''}">merges</${can ? 'button' : 'span'}>`;
+  }
+  return `<span class="out">${escapeHtml(sinkName(rt.outA) || 'Out')}</span>`;
+}
 function drawWires() {
   flowEl.querySelectorAll('.flow-dsp').forEach(dspEl => {
-    dspEl.querySelector('.wire')?.remove();
+    dspEl.querySelectorAll('.wire').forEach(w => w.remove());
     const rows = [...dspEl.querySelectorAll('.flow-row')]; if (!rows.length) return;
     const box = dspEl.getBoundingClientRect(), cells = r => [...r.querySelectorAll('.fb')].map(c => c.getBoundingClientRect());
     const midY = r => { const b = r.getBoundingClientRect(); return b.top + b.height / 2 - box.top; };
     const a = rows.find(r => /A$|^$/.test(r.querySelector('.lab').textContent)) || rows[0], ac = cells(a);
     if (!ac.length) return;
-    const x0 = ac[0].left - box.left - 10, x1 = ac[ac.length - 1].right - box.left + 6, ya = midY(a);
-    const colX = n => n <= 1 ? ac[0].left - box.left - 3 : n > ac.length ? x1 : (ac[n - 2].right + ac[n - 1].left) / 2 - box.left;
+    const outX = r => r.querySelector('.out').getBoundingClientRect().left - box.left - 4;
+    const x0 = ac[0].left - box.left - 12, x1 = outX(a), ya = midY(a), xe = ac[ac.length - 1].right - box.left + 8;
+    const colX = n => n <= 1 ? ac[0].left - box.left - 8 : n > ac.length ? xe : (ac[n - 2].right + ac[n - 1].left) / 2 - box.left;
     let d = `M${x0} ${ya}H${x1}`, dots = `<circle cx="${x0}" cy="${ya}" r="3"/><circle cx="${x1}" cy="${ya}" r="3"/>`;
-    const b = rows.find(r => /B$/.test(r.querySelector('.lab').textContent)), rt = routing[(a.querySelector('.lab').textContent || '1')[0]];
+    const dk = (a.querySelector('.lab').textContent || '1')[0];
+    const b = rows.find(r => /B$/.test(r.querySelector('.lab').textContent)), rt = nodeDrag && nodeDrag.dsp === dk ? nodeDrag.rt : routing[dk];
+    let top = '';
     if (b && rt && rt.splitOn) {
-      const yb = midY(b), xs = colX(rt.split), xj = rt.joinOn ? colX(rt.join) : x1;
+      const yb = midY(b), xs = colX(rt.split), xj = rt.joinOn ? colX(rt.join) : outX(b);
       d += `M${xs} ${ya}V${yb}H${xj}` + (rt.joinOn ? `V${ya}` : '');
-      dots += `<circle cx="${xs}" cy="${ya}" r="3.5"/>` + (rt.joinOn ? `<circle cx="${xj}" cy="${ya}" r="3.5"/>` : `<circle cx="${x1}" cy="${yb}" r="3"/>`);
+      const drg = w => nodeDrag && nodeDrag.what === w ? ' dragging' : '', tip = canEditBlocks() ? ': drag to move it' : '';
+      top += `<circle class="node${drg('split')}" data-node="split" data-dsp="${dk}" cx="${xs}" cy="${ya}" r="6"><title>Split${tip}</title></circle>`;
+      if (rt.joinOn) top += `<circle class="node${drg('join')}" data-node="join" data-dsp="${dk}" cx="${xj}" cy="${ya}" r="6"><title>Merge${tip}</title></circle>`;
+      else dots += `<circle cx="${xj}" cy="${yb}" r="3"/>`;
     }
     dspEl.insertAdjacentHTML('afterbegin', `<svg class="wire" aria-hidden="true"><path d="${d}"/>${dots}</svg>`);
+    if (top) dspEl.insertAdjacentHTML('beforeend', `<svg class="wire top${canEditBlocks() ? '' : ' ro'}">${top}</svg>`);
   });
 }
 window.addEventListener('resize', () => { if (!flowPanel.hidden) drawWires(); });
+// drag the split or merge along path A: it snaps between blocks, only where the unit allows it (the split before
+// path B's first block, the merge after its last); the merge's "own output" is the path B label at the end
+let nodeDrag = null;
+function bCols(dk) {                               // the columns path B's blocks sit in (1-based)
+  const g = pg.device.grid || 20, base = (+dk - 1) * g + (pg.device.bStart || 11);
+  return blocks.filter(x => posLabel(x.pos).startsWith(dk + 'B')).map(x => x.pos - base + 1);
+}
+flowEl.addEventListener('pointerdown', e => {
+  const n = e.target.closest('.node[data-node]'); if (!n || !canEditBlocks() || editing || e.button !== 0) return;
+  e.preventDefault(); e.stopPropagation();
+  const dk = n.dataset.dsp, what = n.dataset.node, rt0 = routing[dk]; if (!rt0) return;
+  const dspEl = n.closest('.flow-dsp'), a = dspEl.querySelector('.flow-row'), cells = [...a.querySelectorAll('.fb')].map(c => c.getBoundingClientRect());
+  const cols = bCols(dk), ncol = cells.length;
+  const lo = what === 'split' ? 1 : Math.max(cols.length ? Math.max(...cols) + 1 : 1, rt0.split + 1);
+  const hi = what === 'split' ? Math.min(cols.length ? Math.min(...cols) : ncol, rt0.joinOn ? rt0.join - 1 : ncol) : ncol + 1;
+  const at = x => {                                // the junction nearest x: before column c (ncol+1 = after the last)
+    let best = lo, bd = Infinity;
+    for (let c = lo; c <= hi; c++) {
+      const jx = c <= 1 ? cells[0].left : c > ncol ? cells[ncol - 1].right : (cells[c - 2].right + cells[c - 1].left) / 2;
+      if (Math.abs(jx - x) < bd) { bd = Math.abs(jx - x); best = c; }
+    }
+    return best;
+  };
+  nodeDrag = { dsp: dk, what, rt: { ...rt0 } };
+  const move = ev => { const c = at(ev.clientX); if (nodeDrag.rt[what] !== c) { nodeDrag.rt[what] = c; drawWires(); } };
+  const up = () => {
+    window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up);
+    const c = nodeDrag.rt[what]; nodeDrag = null;
+    if (c === rt0[what]) { drawWires(); return; }
+    routing[dk] = { ...rt0, [what]: c };
+    blockEdit(what === 'split' ? 'Moving the split' : 'Moving the merge', () => what === 'split' ? pg.moveSplit(+dk - 1, c) : pg.moveJoin(+dk - 1, c), cur && cur.live && cur.live.pos);
+  };
+  window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+  drawWires();
+}, true);
+flowEl.addEventListener('click', e => {           // path B's end: merge back into A, or its own output
+  const o = e.target.closest('[data-bout]'); if (!o || !canEditBlocks()) return;
+  e.stopPropagation();
+  const dk = o.closest('.flow-row').querySelector('.lab').textContent[0], rt = routing[dk]; if (!rt) return;
+  if (rt.joinOn) blockEdit('Sending path B to its own output', () => pg.moveJoin(+dk - 1, 'end'), cur && cur.live && cur.live.pos);
+  else {
+    const cols = bCols(dk), n = (pg.device.slots || []).filter(p => posLabel(p).startsWith(dk + 'A')).length;
+    blockEdit('Merging path B into path A', () => pg.moveJoin(+dk - 1, Math.max(n + 1, ...cols.map(c => c + 1))), cur && cur.live && cur.live.pos);
+  }
+}, true);
 // Hide / Show: folds the strip to its title, remembered on this computer
 const flowToggle = document.getElementById('flowToggle');
 function setFlowFolded(f) {

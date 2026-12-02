@@ -480,7 +480,7 @@
     return r instanceof Map && r.get(24) instanceof Map ? r.get(24) : null;
   };
   // Helix family: a DSP's split and join (merge). split/join are the column each sits before (1-based; past the
-  // last column = the end); active = path B is wired in. Read from the HX Effects 2026-12-02 (split at grid
+  // last column = the end); splitOn/joinOn = path B is wired in; outA/outB = each path's output (join off: B has its own). Read from the HX Effects 2026-12-02 (split at grid
   // position bStart-1, join at the DSP's last position); null if this unit's grid differs.
   PodGo.prototype.routing = async function (dsp) {
     var dev = this.device || {}, g = dev.grid || 20, b = dev.bStart || 11, base = dsp * g, ed = this.ed;
@@ -489,7 +489,20 @@
     if (!s || s.get(19) !== 2 || !j || j.get(19) !== 3) return null;
     var sm = s.get(20), jm = j.get(20), sp = sm && sm.get(15), jp = jm && jm.get(17);
     if (!(sp instanceof Map) || !(jp instanceof Map)) return null;
-    return { split: sp.get(13), join: jp.get(13), splitOn: !!sm.get(18), joinOn: !!jm.get(18) };
+    var outA = await read(base + b - 2), ob = jm.get(16), ib = sm.get(14), oa = outA && outA.get(19) === 1 ? outA.get(20) : null;
+    return { split: sp.get(13), join: jp.get(13), splitOn: !!sm.get(18), joinOn: !!jm.get(18),
+             outA: oa instanceof Map ? oa.get(6) : null, outB: ob instanceof Map ? ob.get(6) : null, inB: ib instanceof Map ? ib.get(5) : null };
+  };
+  // Move a DSP's split / join (HX Edit's moveSplit_HC 0x2e / moveJoin_HC 0x2f, {0x62 position}): col = the 1-based
+  // column it goes before (columns+1 = after the last block); "end" parks it: for the join that unwires path B, which
+  // then goes to its own output. Tested on the HX Effects 2026-12-02 (the unit ignores a split past path B's first block).
+  PodGo.prototype.moveSplit = function (dsp, col) {
+    var dev = this.device || {}, g = dev.grid || 20, b = dev.bStart || 11;
+    return this.ed.request(0x2e, new Map([[0x62, dsp * g + (col === "end" ? b - 1 : col)]]), 8000);
+  };
+  PodGo.prototype.moveJoin = function (dsp, col) {
+    var dev = this.device || {}, g = dev.grid || 20;
+    return this.ed.request(0x2f, new Map([[0x62, dsp * g + (col === "end" ? g - 1 : col)]]), 8000);
   };
   PodGo.prototype.blockOn = function (pos, on) {             // 0x29 {pos, 0x3b on}
     return this.ed.request(0x29, new Map([[0x62, pos], [0x3b, !!on]]), 5000);
