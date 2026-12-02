@@ -1682,7 +1682,7 @@ function setNamFw(on, how) { try { localStorage.setItem(namKey(), on ? '1' : '0'
 function namHow() { try { return localStorage.getItem(namKey() + '-how') || 'you'; } catch (e) { return 'you'; } }
 // Read-only NAM check: the unit's DSP figure is its base plus each block's cost, exactly as the editors' catalogue
 // lists them (POD Go 88.11% = 10 + 78.11 on a stock preset, 2026-12-02). NAM A2 Lite declares its own cost in the
-// host model's place (POD Go 28.5% for Elektrik's 18.25%; HX Effects 22.75% for Xenomorph Fuzz Mono's 10%), so with
+// host model's place (POD Go: measured +11.0% over Elektrik's 18.25% on "NAM Full Board", 2026-12-02; HX Effects 22.75% for Xenomorph Fuzz Mono's 10%), so with
 // a host block in the preset the figure shows which firmware is running. Nothing is written to the unit.
 const NAM_BASE = () => isHelix() ? 15 : 10;
 function namCheck() {
