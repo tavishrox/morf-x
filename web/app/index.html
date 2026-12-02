@@ -1963,7 +1963,7 @@ flowEl.addEventListener('pointerdown', e => {
   const move = ev => {
     if (!drag) {
       if (Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 6) return;
-      if (!rows.some(free)) { document.getElementById('faMsg').textContent = 'Moving needs an empty slot in the path.'; return end(); }
+      // a full lane is fine: the unit shuffles the blocks along itself (see moveBlocks)
       drag = { block: b, row: [].concat(...rows), layout: {}, key: '' };
       try { flowEl.setPointerCapture(start.id); } catch (e) {}
     }
@@ -2000,6 +2000,38 @@ flowEl.addEventListener('pointerdown', e => {
 });
 // Turn the current layout into the dragged one with moves into empty slots only (a hole-based permutation).
 function moveBlocks(d) {
+  // The unit's move replaces whatever is in the target slot (tested 2026-12-02, even one slot over), so a full lane
+  // needs a free slot to move through: one effect is copied exactly as the unit describes it (model, settings,
+  // on/off), taken out, the others move through its slot, and the copy goes back in its new place (0x27; checked:
+  // the rebuilt block reads back identical).
+  const lane = rowEls(d.block.pos).find(r => r.includes(d.block.pos)) || [];
+  if (d.to !== undefined && lane.includes(d.to) && lane.every(p => blocks.find(x => x.pos === p))) {
+    const order = lane.map(p => blocks.find(x => x.pos === p)), f = lane.indexOf(d.block.pos), t = lane.indexOf(d.to);
+    order.splice(f, 1); order.splice(t, 0, d.block);                 // the new order: the others shift along
+    const want = {}; lane.forEach((p, i) => want[order[i].pos] = p);
+    const flex = b => FLEX().includes(catEntry(b.model)[0]);
+    const lo = Math.min(f, t), hi = Math.max(f, t);
+    const spare = flex(d.block) ? d.block : lane.slice(lo, hi + 1).map(p => blocks.find(x => x.pos === p)).find(flex);
+    if (!spare) { document.getElementById('faMsg').textContent = "That move needs a free slot, and every block it passes is a fixed one (amp, cab, EQ, loop): free a slot first."; renderFlow(); return; }
+    const keep = cur && cur.live ? want[cur.live.pos] : undefined;
+    selPos = want[d.block.pos];
+    blockEdit('Moving', async () => {
+      const raw = await pg.blockRaw(spare.pos);
+      if (!raw) throw new Error("couldn't read the block to move through");
+      await pg.removeBlock(spare.pos);
+      const at = {}; lane.forEach(p => { const bl = blocks.find(x => x.pos === p); at[p] = bl && bl !== spare ? bl.pos : null; });
+      const where = id => +Object.keys(at).find(p => at[p] === id);
+      for (let guard = 0; guard < 40; guard++) {                       // each block steps into the free slot in turn
+        const pending = Object.keys(want).map(Number).filter(id => id !== spare.pos && where(id) !== want[id]);
+        if (!pending.length) break;
+        const ready = pending.find(id => at[want[id]] === null);
+        if (ready === undefined) throw new Error('the move did not finish');
+        const from = where(ready); await pg.moveBlock(from, want[ready]); at[want[ready]] = ready; at[from] = null;
+      }
+      await pg.addBlock(want[spare.pos], raw);                         // the copy back in its new place
+    }, keep);
+    return;
+  }
   const want = {};                                  // block's current position -> its new position
   d.row.forEach(p => { const bl = d.layout[p]; if (bl) want[bl.pos] = p; });
   const keep = cur && cur.live ? want[cur.live.pos] || cur.live.pos : undefined;
@@ -2072,10 +2104,11 @@ async function refreshDsp() {
     if (changed) scan(cur && cur.live && cur.live.pos);
   }
 }
-function emptySlotToward(pos, dir) {               // the nearest empty position left (-1) or right (+1) of pos, same path
+function emptySlotToward(pos, dir) {               // the nearest empty position left (-1) or right (+1) of pos, same path;
   const lane = p => isHelix() ? posLabel(p).slice(0, 2) : '', slots = (pg.device.slots || [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]).filter(p => lane(p) === lane(pos));
   const order = dir < 0 ? slots.filter(p => p < pos).reverse() : slots.filter(p => p > pos);
-  return order.find(p => !blocks.find(b => b.pos === p));
+  const free = order.find(p => !blocks.find(b => b.pos === p));
+  return free !== undefined ? free : order[0];      // the path is full: the next slot (the unit shuffles its block along)
 }
 function otherPathSlot(pos) {                     // HX: the first empty slot in the other path of the same DSP
   const lab = posLabel(pos), want = lab[0] + (lab[1] === 'A' ? 'B' : 'A');
@@ -2121,6 +2154,7 @@ document.getElementById('faRemove').onclick = async () => {
 const moveTo = dir => {
   const b = blocks.find(x => x.pos === selPos); if (!b) return;
   const to = emptySlotToward(b.pos, dir); if (to === undefined) return;
+  if (blocks.find(x => x.pos === to)) { moveBlocks({ block: b, to, row: [], layout: {} }); return; }   // a full path: step past the neighbour
   const keep = cur && cur.live && cur.live.pos === b.pos ? to : cur && cur.live && cur.live.pos;
   selPos = to; blockEdit('Moving', () => pg.moveBlock(b.pos, to), keep);
 };
