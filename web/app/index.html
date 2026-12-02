@@ -448,7 +448,7 @@ kbd { font: 12px var(--mono); border: 1px solid var(--rule); border-bottom-width
     <div class="fav-save"><input type="text" id="favName" maxlength="32" placeholder="Name, e.g. Edge of breakup"><button id="favSave" type="button">Save as favourite</button></div>
     <div class="fav-list" id="favList"></div>
     <div class="row fav-row"><button class="ghost" id="favImport" type="button" title="Add favourites from a file (a favourites file or a My tones file)">Import…</button><button class="ghost" id="favExport" type="button" title="Save all your favourites, every model, to a file">Export all…</button><span class="sp"></span><button class="ghost" id="favClose" type="button">Close</button></div>
-    <input type="file" id="favFile" accept=".json,application/json" hidden>
+    <input type="file" id="favFile" accept=".json,application/json" multiple hidden>
   </dialog>
   <dialog id="askDlg" class="savedlg askdlg">
     <p id="askMsg"></p>
@@ -1369,6 +1369,7 @@ function renderFaves() {
       <small>${Object.keys(f.values).length} settings</small>
       <button type="button" class="ghost small" data-use="${i}">${cur.live ? 'Use on the block' : 'Hear it'}</button>
       ${spots ? `<select data-spot="${i}" aria-label="Put into a tone"><option value="">Put in tone…</option>${SLOTS.map((sl, k) => `<option value="${k}">${k + 1} · ${sl.where}</option>`).join('')}</select>` : ''}
+      <button type="button" class="ghost small x" data-exp="${i}" title="Save just this favourite to a file">Save…</button>
       <button type="button" class="ghost small x" data-del="${i}" title="Delete">✕</button></div>`).join('')
     : '<p class="status">No favourites for this model yet.</p>';
 }
@@ -1383,8 +1384,15 @@ document.getElementById('favSave').onclick = () => {
 };
 document.getElementById('favName').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); document.getElementById('favSave').click(); } };
 document.getElementById('favList').addEventListener('click', async e => {
-  const u = e.target.closest('[data-use]'), d = e.target.closest('[data-del]');
+  const u = e.target.closest('[data-use]'), d = e.target.closest('[data-del]'), x = e.target.closest('[data-exp]');
   const list = faves[cur.id] || [];
+  if (x) {                                         // just this one, to a file of its own (imports like any other)
+    const f = list[+x.dataset.exp]; if (!f) return;
+    const safe = t => String(t).replace(/^HD2_/, '').replace(/[^\w .()-]+/g, '').trim().replace(/\s+/g, '-') || 'favourite';
+    favDownload({ [cur.id]: [f] }, `${safe(cur.id.startsWith('*') ? cur.label : cur.id)}-${safe(f.name)}.json`);
+    document.getElementById('favHint').textContent = `Saved "${f.name}" to its own file.`;
+    return;
+  }
   if (u) {                                         // onto the block now: like turning each knob (the pad lets go)
     const f = list[+u.dataset.use]; if (!f) return;
     Object.entries(f.values).forEach(([n, v]) => { if (cur.names.includes(n)) setManual(n, clampVal(n, v)); });
@@ -1401,23 +1409,31 @@ document.getElementById('favList').addEventListener('click', async e => {
 // tones file and adds what's new (a favourite with a name already used for that model, but other settings, comes in
 // as "name (imported)")
 const FAV_KIND = 'morf-x-favourites';
+function favDownload(favs, file) {                 // the app asks where to save it; a browser puts it in Downloads
+  const data = JSON.stringify({ kind: FAV_KIND, version: 1, saved: new Date().toISOString(), favourites: favs }, null, 2);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+  a.download = file; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
 document.getElementById('favExport').onclick = () => {
   const n = Object.values(faves).reduce((a, l) => a + l.length, 0);
   if (!n) { document.getElementById('favHint').textContent = 'No favourites to export yet.'; return; }
-  const data = JSON.stringify({ kind: FAV_KIND, version: 1, saved: new Date().toISOString(), favourites: faves }, null, 2);
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
-  a.download = 'morf-x-favourites.json'; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  favDownload(faves, 'morf-x-favourites.json');
   document.getElementById('favHint').textContent = `Exported ${n} favourite${n === 1 ? '' : 's'} (all models) to morf-x-favourites.json.`;
 };
 const favFile = document.getElementById('favFile');
 document.getElementById('favImport').onclick = () => favFile.click();
 favFile.onchange = async () => {
-  const f = favFile.files[0]; favFile.value = ''; if (!f) return;
-  let d = null; try { d = JSON.parse(await f.text()); } catch (e) {}
-  const src = d && (d.kind === FAV_KIND || d.kind === MY_KIND) && d.favourites && typeof d.favourites === 'object' ? d.favourites : null;
-  if (!src) { document.getElementById('favHint').textContent = `${f.name} has no favourites in it (use a favourites file or a My tones file).`; return; }
+  const files = [...favFile.files]; favFile.value = ''; if (!files.length) return;
+  const src = {}, bad = [];                         // several files at once: single favourites or whole sets
+  for (const f of files) {
+    let d = null; try { d = JSON.parse(await f.text()); } catch (e) {}
+    const fv = d && (d.kind === FAV_KIND || d.kind === MY_KIND) && d.favourites && typeof d.favourites === 'object' ? d.favourites : null;
+    if (!fv) { bad.push(f.name); continue; }
+    Object.entries(fv).forEach(([id, l]) => { if (Array.isArray(l)) src[id] = (src[id] || []).concat(l); });
+  }
+  if (!Object.keys(src).length) { document.getElementById('favHint').textContent = `${bad.join(', ')}: no favourites in ${bad.length === 1 ? 'it' : 'them'} (use favourites files or a My tones file).`; return; }
   let added = 0, same = 0;
   Object.entries(src).forEach(([id, list]) => {
     if (!Array.isArray(list)) return;
@@ -1434,7 +1450,7 @@ favFile.onchange = async () => {
   await saveFaves(); renderFaves();
   const here = (src[cur.id] || []).length;
   document.getElementById('favHint').textContent = `Imported ${added} favourite${added === 1 ? '' : 's'}` + (same ? `; ${same} you already had` : '') +
-    `. ${here ? here + ' of them for this model.' : 'None for this model: they show when you pick their model.'}`;
+    `. ${here ? here + ' of them for this model.' : 'None for this model: they show when you pick their model.'}` + (bad.length ? ` Skipped (no favourites): ${bad.join(', ')}.` : '');
 };
 document.getElementById('favList').addEventListener('change', e => {
   const sp = e.target.closest('[data-spot]'); if (!sp || sp.value === '') return;
