@@ -468,9 +468,13 @@ function labelOf(id) {
   const st = /Stereo$/.test(id) ? ' (stereo)' : /Mono$/.test(id) ? ' (mono)' : '';
   return name + (st && !name.toLowerCase().includes(st.slice(2, -1)) ? st : '');
 }
-let modelNames = {};         // symbol -> the name Line 6's editors show ("4x12 1960A T75"), from model-names.json
+let paramInfo = null;        // Line 6's ranges: {display, models: {symbol: {param: [min, max, type, display]}}, podgo}
+let modelNames = {};
+// The editors' catalogues name a mono model without "Mono" (HD2_DelayAdriaticDelay) and some stereo models share it
+const bySym = (map, sym) => map && sym ? map[sym] || map[sym.replace(/(Mono|Stereo)$/, '')] : undefined;         // symbol -> the name Line 6's editors show ("4x12 1960A T75"), from model-names.json
 async function loadDefaults() {
   try { modelNames = await (await fetch('model-names.json')).json(); } catch (e) { /* names fall back to the symbol */ }
+  try { paramInfo = await (await fetch('param-info.json')).json(); } catch (e) { /* ranges fall back to the tones' */ }
   try {
     const d = await (await fetch('focus-defaults.json')).json();
     Object.entries(d.sets || {}).forEach(([sym, e]) => {
@@ -526,6 +530,19 @@ function useSet(id, label, live) {
   cur.names = Object.keys(set.params).filter(n => behaviour(set, n) !== 'exclude' && (!live || live.index[n] !== undefined));
   cur.kinds = Object.fromEntries(cur.names.map(n => [n, kindOf(set, n)]));
   cur.ranges = Object.fromEntries(cur.names.map(n => [n, range(set, n)]));
+  cur.disp = {};
+  // Line 6's own ranges and units for this model, where known: knobs go from the real min to the real max
+  const sym = id, info = paramInfo && bySym(paramInfo.models, sym);
+  if (info) {
+    const pod = !isHelix() && bySym(paramInfo.podgo, sym) || {};
+    cur.names.forEach(n => {
+      const r = pod[n] || info[n]; if (!r) return;
+      const [lo, hi, vt, di] = r, dt = paramInfo.display[di] || '';
+      cur.kinds[n] = vt === 2 ? 'bool' : vt === 0 ? 'int' : (lo === 0 && hi === 1 && /generic_knob|raw_knob/.test(dt) ? 'unit' : 'num');
+      cur.ranges[n] = [lo, hi > lo ? hi : lo + 1];
+      cur.disp[n] = dt;
+    });
+  }
   lastSent = {}; armed = false; manual = {}; manualQ = {}; shown = {};
   buildField(); buildPanels(); renderTabs(); renderEdit(); renderFlow();
 }
@@ -716,13 +733,24 @@ function buildPanels() {
 let manual = {}, shown = {}, manualQ = {}, manualBusy = false;
 function knobStep(n) {
   const k = cur.kinds[n], [lo, hi] = cur.ranges[n];
-  return k === 'unit' ? 0.005 : Math.max(hi - lo, Math.abs(hi) * 0.5, 1) * 0.005;
+  if (k === 'unit') return 0.005;
+  return cur.disp && cur.disp[n] !== undefined ? (hi - lo) * 0.005 : Math.max(hi - lo, Math.abs(hi) * 0.5, 1) * 0.005;
 }
 function clampVal(n, v) {
-  const k = cur.kinds[n];
+  const k = cur.kinds[n], [lo, hi] = cur.ranges[n], known = cur.disp && cur.disp[n] !== undefined;
   if (k === 'unit') return Math.max(0, Math.min(1, v));
-  if (k === 'int') return Math.max(0, Math.round(v));
-  return v;
+  if (k === 'int') return known ? Math.max(lo, Math.min(hi, Math.round(v))) : Math.max(0, Math.round(v));
+  return known ? Math.max(lo, Math.min(hi, v)) : v;
+}
+function typedToValue(n, a) {   // what you type is in the unit shown: 0-10, %, ms, s, kHz
+  const k = cur.kinds[n], dt = (cur.disp && cur.disp[n]) || '', t = String(a).trim().toLowerCase(), x = parseFloat(t);
+  if (isNaN(x)) return null;
+  if (k === 'unit') return x / 10;
+  if (/percent/.test(dt)) return x / 100;
+  if (/^pan/.test(dt)) return t.startsWith('l') ? 0.5 - parseFloat(t.slice(1)) / 200 : t.startsWith('r') ? 0.5 + parseFloat(t.slice(1)) / 200 : 0.5 + x / 200;
+  if (/freq|cut/.test(dt)) return /k/.test(t) ? x * 1000 : x;
+  if (/time|attack|release|decay|hold/.test(dt)) return /ms/.test(t) || !/s/.test(t) ? x / 1000 : x;
+  return x;
 }
 function setManual(n, v) {
   manual[n] = v; armed = false;
@@ -777,17 +805,24 @@ function knobInput(d, n) {
   }, { passive: false });
   d.addEventListener('dblclick', () => {
     const now = manual[n] !== undefined ? manual[n] : shown[n];
-    const a = prompt(`${n}${k === 'unit' ? ' (0 to 10)' : ''}`, fmt(n, now));
-    if (a === null || a.trim() === '' || isNaN(+a)) return;
-    setManual(n, clampVal(n, k === 'unit' ? +a / 10 : +a));
+    const [lo, hi] = cur.ranges[n], known = cur.disp && cur.disp[n] !== undefined;
+    const a = prompt(`${n}${k === 'unit' ? ' (0 to 10)' : known ? ` (${fmt(n, lo)} to ${fmt(n, hi)})` : ''}`, fmt(n, now));
+    if (a === null || a.trim() === '') return;
+    const v = typedToValue(n, a); if (v === null) return;
+    setManual(n, clampVal(n, v));
   });
 }
 function fmt(n, v) {
-  const k = cur.kinds[n];
+  const k = cur.kinds[n], dt = (cur.disp && cur.disp[n]) || '';
   if (k === 'bool') return v ? 'on' : 'off';
-  if (k === 'int') return String(v);
+  if (k === 'int') return String(Math.round(v));
   if (k === 'unit') return (v * 10).toFixed(1);
-  return Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(1);
+  if (/percent/.test(dt)) return Math.round(v * 100) + '%';
+  if (/^volume|_db|gain_db/.test(dt)) return (v > 0 ? '+' : '') + v.toFixed(1) + ' dB';
+  if (/^pan/.test(dt)) { const p = Math.round((v - 0.5) * 200); return p === 0 ? 'C' : (p < 0 ? 'L' + -p : 'R' + p); }
+  if (/freq|cut|rate|speed/.test(dt) || /freq/i.test(n)) return v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 1 : 2) + ' kHz' : v < 10 ? v.toFixed(2) + ' Hz' : Math.round(v) + ' Hz';
+  if (/time|attack|release|decay|hold/.test(dt)) return v < 1 ? Math.round(v * 1000) + ' ms' : v.toFixed(2) + ' s';
+  return Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(Math.abs(v) >= 10 ? 1 : 2);
 }
 function frac(n, v) {
   const k = cur.kinds[n];
@@ -1264,7 +1299,7 @@ async function scanNow(keepPos) {
     const d = describe(info);
     const set = d.symbol && setFor(d.symbol);
     info.symbol = d.symbol; info.names = d.names;
-    info.label = set ? labelOf(d.symbol) : d.symbol ? (modelNames[d.symbol] || prettySymbol(d.symbol)) : `model ${info.model}`;
+    info.label = set ? labelOf(d.symbol) : d.symbol ? (bySym(modelNames, d.symbol) || prettySymbol(d.symbol)) : `model ${info.model}`;
     info.amp = d.symbol ? /^HD2_(Amp|Preamp)/.test(d.symbol) : info.category === 17;
     blocks.push(info);
   }
