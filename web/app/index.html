@@ -1678,7 +1678,23 @@ const NAM_MODEL = 27, NAM_ID = '*nam-a2-lite';
 const namHost = () => !pg || !pg.device ? null : !isHelix() ? NAM_MODEL : pg.device.name === 'HX Effects' ? 555 : null;
 const namKey = () => 'morfx-namfw-' + (pg && pg.device ? pg.device.name : '');
 function namFw() { try { const v = localStorage.getItem(namKey()); return v === '1' ? true : v === '0' ? false : null; } catch (e) { return null; } }
-function setNamFw(on) { try { localStorage.setItem(namKey(), on ? '1' : '0'); } catch (e) {} }
+function setNamFw(on, how) { try { localStorage.setItem(namKey(), on ? '1' : '0'); localStorage.setItem(namKey() + '-how', how || 'you'); } catch (e) {} }
+function namHow() { try { return localStorage.getItem(namKey() + '-how') || 'you'; } catch (e) { return 'you'; } }
+// Read-only NAM check: the unit's DSP figure is its base plus each block's cost, exactly as the editors' catalogue
+// lists them (POD Go 88.11% = 10 + 78.11 on a stock preset, 2026-12-02). NAM A2 Lite declares its own cost in the
+// host model's place (POD Go 28.5% for Elektrik's 18.25%; HX Effects 22.75% for Xenomorph Fuzz Mono's 10%), so with
+// a host block in the preset the figure shows which firmware is running. Nothing is written to the unit.
+const NAM_BASE = () => isHelix() ? 15 : 10;
+function namCheck() {
+  const host = namHost(); if (host === null || dspNow === null) return null;
+  const hosts = blocks.filter(b => b.model === host).length; if (!hosts) return null;
+  let sum = NAM_BASE();
+  for (const b of blocks) { const m = catEntry(b.model)[1]; if (!m || typeof m[2] !== 'number') return null; sum += m[2]; }
+  const extra = dspNow - sum;                      // stock: 0; NAM: about 10-13% more per NAM block
+  if (Math.abs(extra) < 0.6) return false;
+  if (extra / hosts > 5 && extra / hosts < 20) return true;
+  return null;                                     // doesn't add up either way: leave it to the user
+}
 const isNam = b => namHost() !== null && namFw() === true && b && b.model === namHost();
 // the host model's knob slots, in the unit's order -> NAM's knob and how it reads (pod-go-nam-lite ELEKTRIK_LAYOUT;
 // hx-stomp-nam-lite EQ_FX_PARAMS). null: a slot NAM doesn't use.
@@ -1712,11 +1728,14 @@ function showFw() {
   const nf = namFw(), host = namHost() !== null;
   el.innerHTML = escapeHtml(`Firmware ${fw.version}` + (fw.sixSnap ? ' · 6 snapshots' : '')) +
     (host && (nf !== null || namSeen) ? ` · <button type="button" class="linkish" id="namFwBtn">${nf === true ? 'NAM firmware' : nf === false ? 'stock (no NAM)' : 'NAM firmware?'}</button>` : '');
+  const how = nf !== null && namHow() === 'detected';
   el.title = `Build ${fw.build || '?'}` + (fw.sixSnap ? '. Six-snapshot firmware: it sent snapshots 5 and 6.' : '');
   const btn = document.getElementById('namFwBtn');
   if (btn) {
     const other = isHelix() ? 'Xenomorph Fuzz Mono' : 'Line 6 Elektrik';
-    btn.title = `Does this unit run NAM A2 Lite firmware? NAM takes ${other}'s place, and the unit can't say which it has. Click to change.`;
+    btn.title = how ? `Checked from the DSP use of the ${other} block in a preset (read only). Click to change.`
+      : `Does this unit run NAM A2 Lite firmware? NAM takes ${other}'s place. MORF-X checks it from the DSP use when a preset has that block; you can also say. Click to change.`;
+    if (how) btn.textContent += ' ✓';
     btn.onclick = async () => {
       const on = await ask(`Is this ${pg.device.name} running the NAM A2 Lite firmware?\n\nYes: show ${other} as NAM A2 Lite, with NAM's knobs.\nNo: it's stock firmware.`, 'Yes, NAM firmware', 'No, stock');
       if (on === namFw()) return;
@@ -2047,6 +2066,11 @@ async function refreshDsp() {
   }).join('');
   [...bar.children].forEach((b, k) => b.classList.toggle('on', dspNow >= k * 100 / N + 0.5));
   el.querySelector('span').textContent = `DSP ${dspNow.toFixed(1)}%`;
+  const nam = namCheck();                          // the read-only NAM check: settle the switch when the figure says
+  if (nam !== null && (nam !== namFw() || namHow() !== 'detected')) {
+    const changed = nam !== namFw(); setNamFw(nam, 'detected'); showFw();
+    if (changed) scan(cur && cur.live && cur.live.pos);
+  }
 }
 function emptySlotToward(pos, dir) {               // the nearest empty position left (-1) or right (+1) of pos, same path
   const lane = p => isHelix() ? posLabel(p).slice(0, 2) : '', slots = (pg.device.slots || [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]).filter(p => lane(p) === lane(pos));
