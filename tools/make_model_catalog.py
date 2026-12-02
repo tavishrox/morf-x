@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""Build web/app/model-catalog.json: the model picker's data, as POD Go Edit and HX Edit organise it.
+
+    {"podgo": {"cats": [{"id": 1, "name": "Distortion", "color": ..., "subs": [{"name": ..., "models":
+        [[model number, "Name", load %, "HD2_Symbol"], ...]}]}]}, "helix": {...}}
+
+load is the model's DSP use in percent, as the editors' DSP meter counts it (POD Go: the preset's total is
+10 % + the blocks' loads; the unit reports it x100 in command 0x17's key 0x53, e.g. 7461 = 74.61 %).
+Read from the user's own installs (Line 6's files; only names, numbers, categories and loads are kept):
+
+Usage: python3 tools/make_model_catalog.py "/Applications/Line6/POD Go Edit.app/Contents/Resources" \\
+                                           "/Applications/Line6/HX Edit.app/Contents/Resources"
+"""
+import glob
+import json
+import os
+import re
+import sys
+
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'web', 'app', 'model-catalog.json')
+
+
+def family(res, catalogue, symfile):
+    cat = json.load(open(os.path.join(res, catalogue)))
+    sym = json.load(open(os.path.join(res, symfile)))
+    number = {m['symbol']: i for i, m in enumerate(sym)}
+    load = {}
+    for f in glob.glob(os.path.join(res, '*.models')):
+        try:
+            for m in json.load(open(f)):
+                if isinstance(m.get('symbolicID'), str) and isinstance(m.get('load'), (int, float)):
+                    load[m['symbolicID']] = m['load']
+        except ValueError:
+            pass
+
+    def num(s):          # the catalogue names a mono model without "Mono"
+        for c in (s, s + 'Mono', re.sub('(Mono|Stereo)$', '', s)):
+            if c in number:
+                return number[c], c
+        return None, None
+
+    def models(lst):
+        out = []
+        for m in lst or []:
+            n, s = num(m.get('id', ''))
+            if n is None:
+                continue
+            out.append([n, m.get('name', s), load.get(m['id'], load.get(s)), s])
+        return out
+
+    cats = []
+    for c in cat['categories']:
+        subs = [{'name': c.get('name'), 'models': models(c.get('models'))}] if c.get('models') else \
+               [{'name': s.get('name'), 'models': models(s.get('models'))} for s in c.get('subcategories') or []]
+        subs = [s for s in subs if s['models']]
+        if subs:
+            cats.append({'id': c.get('id'), 'name': c.get('name'), 'color': c.get('color'), 'subs': subs})
+    return {'cats': cats}
+
+
+def main(podgo_res, hx_res):
+    out = {'podgo': family(podgo_res, 'PGModelCatalog.json', 'PodGo.sym'),
+           'helix': family(hx_res, 'HX_ModelCatalog.json', 'Helix.sym')}
+    with open(OUT, 'w') as fh:
+        json.dump(out, fh, separators=(',', ':'))
+    for k, v in out.items():
+        print(k, len(v['cats']), 'categories,', sum(len(s['models']) for c in v['cats'] for s in c['subs']), 'models')
+    print(f'-> {os.path.relpath(OUT)} ({os.path.getsize(OUT) // 1024} KB)')
+
+
+if __name__ == '__main__':
+    main(*sys.argv[1:])

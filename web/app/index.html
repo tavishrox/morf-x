@@ -192,6 +192,30 @@ label.chk { display: flex; gap: 8px; align-items: center; font-size: 14px; color
 .flow-dsp { display: grid; gap: 6px; }
 .flow-dsp + .flow-dsp { border-top: 1px dashed var(--rule); padding-top: 6px; }
 .flow-tools { display: flex; gap: 12px; align-items: center; }
+.dsp { display: flex; gap: 8px; align-items: center; font: 500 12px "IBM Plex Mono", monospace; color: var(--muted); }
+.dsp i { display: block; width: 90px; height: 8px; border-radius: 4px; background: var(--rule); overflow: hidden; }
+.dsp i b { display: block; height: 100%; background: var(--accent); width: 0; }
+.dsp.high i b { background: var(--pink, #ec7bb6); }
+.flow-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--rule); }
+.flow-actions .fa-what { font: 600 13px var(--body); margin-right: 4px; }
+.flow-actions button[hidden] { display: none; }
+.fb.empty { cursor: pointer; }
+.fb.empty.sel { opacity: 1; border-style: dashed; }
+.modeldlg { width: min(760px, 94vw); max-height: 86vh; padding: 20px 22px; border-radius: 16px; border: 1px solid var(--rule); background: var(--panel); color: var(--ink); }
+.modeldlg::backdrop { background: #0008; }
+.modeldlg h2 { margin: 0 0 2px; font-size: 20px; }
+.modeldlg input[type=search] { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--rule); background: var(--night); color: var(--ink); font: 400 15px var(--body); }
+.modeldlg input[type=search]:focus { outline: none; border-color: var(--accent); }
+.modeldlg .row { display: flex; justify-content: flex-end; }
+.modeldlg[open] { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto auto; gap: 10px; }
+.md-cats { display: flex; flex-wrap: wrap; gap: 6px; }
+.md-cats button { padding: 6px 10px; font-size: 13px; }
+.md-cats button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.md-list { overflow-y: auto; min-height: 200px; max-height: 50vh; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; align-content: start; }
+.md-list button { text-align: left; display: grid; gap: 2px; padding: 8px 10px; }
+.md-list button small { font: 400 11px "IBM Plex Mono", monospace; color: var(--muted); }
+.md-list button:disabled { opacity: 0.35; }
+.md-list .md-sub { grid-column: 1 / -1; font: 600 12px var(--body); color: var(--muted); margin-top: 6px; }
 .flowpanel.folded .flow, .flowpanel.folded #flowHint { display: none; }
 .flowpanel.folded .panel-head { margin-bottom: 0 !important; }
 .flow-row { display: grid; grid-template-columns: 34px repeat(var(--n), minmax(0, 1fr)); gap: 5px; align-items: stretch; }
@@ -307,9 +331,27 @@ kbd { font: 12px var(--mono); border: 1px solid var(--rule); border-bottom-width
   </section>
 
   <section class="panel flowpanel" id="flowPanel" hidden>
-    <div class="panel-head"><h2>Signal flow</h2><span class="flow-tools"><span class="status" id="flowHint">Click a block to work on it</span><button type="button" class="ghost small" id="flowToggle">Hide</button></span></div>
+    <div class="panel-head"><h2>Signal flow</h2><span class="flow-tools"><span class="dsp" id="dspMeter" hidden><i><b></b></i><span></span></span><span class="status" id="flowHint">Click a block to work on it</span><button type="button" class="ghost small" id="flowToggle">Hide</button></span></div>
     <div class="flow" id="flow"></div>
+    <div class="flow-actions" id="flowActions" hidden>
+      <span class="fa-what" id="faWhat"></span>
+      <button type="button" class="ghost small" id="faOn">Turn off</button>
+      <button type="button" class="ghost small" id="faModel">Change model…</button>
+      <button type="button" class="ghost small" id="faLeft" title="Move into the nearest empty slot to the left">◀ Move</button>
+      <button type="button" class="ghost small" id="faRight" title="Move into the nearest empty slot to the right">Move ▶</button>
+      <button type="button" class="ghost small" id="faRemove">Remove</button>
+      <button type="button" class="ghost small" id="faAdd">Add block…</button>
+      <span class="status" id="faMsg"></span>
+    </div>
   </section>
+  <dialog id="modelDlg" class="savedlg modeldlg">
+    <h2 id="mdTitle">Choose a model</h2>
+    <div class="md-cats" id="mdCats"></div>
+    <input type="search" id="mdSearch" placeholder="Search models" autocomplete="off">
+    <div class="md-list" id="mdList"></div>
+    <p class="status" id="mdDsp"></p>
+    <div class="row"><button class="ghost" id="mdCancel" type="button">Cancel</button></div>
+  </dialog>
 
   <div class="main">
     <section class="panel padpanel">
@@ -468,13 +510,14 @@ function labelOf(id) {
   const st = /Stereo$/.test(id) ? ' (stereo)' : /Mono$/.test(id) ? ' (mono)' : '';
   return name + (st && !name.toLowerCase().includes(st.slice(2, -1)) ? st : '');
 }
-let paramInfo = null;        // Line 6's ranges: {display, models: {symbol: {param: [min, max, type, display]}}, podgo}
+let paramInfo = null, catalog = null;   // catalog: the model picker's categories, names, numbers and DSP loads        // Line 6's ranges: {display, models: {symbol: {param: [min, max, type, display]}}, podgo}
 let modelNames = {};
 // The editors' catalogues name a mono model without "Mono" (HD2_DelayAdriaticDelay) and some stereo models share it
 const bySym = (map, sym) => map && sym ? map[sym] || map[sym.replace(/(Mono|Stereo)$/, '')] : undefined;         // symbol -> the name Line 6's editors show ("4x12 1960A T75"), from model-names.json
 async function loadDefaults() {
   try { modelNames = await (await fetch('model-names.json')).json(); } catch (e) { /* names fall back to the symbol */ }
   try { paramInfo = await (await fetch('param-info.json')).json(); } catch (e) { /* ranges fall back to the tones' */ }
+  try { catalog = await (await fetch('model-catalog.json')).json(); } catch (e) { /* no model picker */ }
   try {
     const d = await (await fetch('focus-defaults.json')).json();
     Object.entries(d.sets || {}).forEach(([sym, e]) => {
@@ -1266,16 +1309,17 @@ function renderFlow() {
       rows.push({ lab: k, pos });
     });
   }
-  const selPos = cur && cur.live && cur.live.pos;
+  if (selPos === null || (cur && cur.live && !blocks.find(b => b.pos === selPos) && !canEditBlocks())) selPos = cur && cur.live ? cur.live.pos : null;
   const dsps = [...new Set(rows.map(r => r.lab.slice(0, 1)))];
   flowEl.innerHTML = dsps.map(dk => '<div class="flow-dsp">' + rows.filter(r => r.lab.slice(0, 1) === dk).map(r => `<div class="flow-row" style="--n:${r.pos.length}"><span class="lab">${r.lab}</span>` +
     r.pos.map(p => {
       const bl = blocks.find(x => x.pos === p);
-      if (!bl) return `<span class="fb empty" title="${posLabel(p)}: empty">·</span>`;
+      if (!bl) return `<button type="button" class="fb empty${p === selPos ? ' sel' : ''}" data-pos="${p}" title="${posLabel(p)}: empty${canEditBlocks() ? ' (click to add a block)' : ''}">·</button>`;
       const cls = ['fb', bl.on ? '' : 'off', bl.names ? '' : 'nopad', p === selPos ? 'sel' : ''].join(' ');
       return `<button type="button" class="${cls}" data-pos="${p}" title="${posLabel(p)} · ${escapeHtml(bl.label)}${bl.on ? '' : ' (off)'}"><span>${escapeHtml(shortName(bl.label))}</span></button>`;
     }).join('') + '</div>').join('') + '</div>').join('');
   flowPanel.hidden = false;
+  renderActions();
 }
 // Hide / Show: folds the strip to its title, remembered on this computer
 const flowToggle = document.getElementById('flowToggle');
@@ -1286,10 +1330,127 @@ function setFlowFolded(f) {
 flowToggle.onclick = () => setFlowFolded(!flowPanel.classList.contains('folded'));
 try { if (localStorage.getItem('morfx-flow-folded')) setFlowFolded(true); } catch (e) {}
 flowEl.addEventListener('click', e => {
-  const btn = e.target.closest('.fb[data-pos]'); if (!btn || btn.classList.contains('nopad')) return;
-  const b = blocks.find(x => x.pos === +btn.dataset.pos); if (!b || !b.names) return;
-  pickSel.value = b.pos; chooseBlock(b);
+  const btn = e.target.closest('.fb[data-pos]'); if (!btn) return;
+  selPos = +btn.dataset.pos;
+  const b = blocks.find(x => x.pos === selPos);
+  if (b && b.names) { pickSel.value = b.pos; chooseBlock(b); } else renderFlow();
 });
+
+// ---- editing the chain: on/off, change model, move, remove, add (POD Go; the editors' own single-block commands) ----
+let selPos = null, dspNow = null, editing = false;
+const FIXED = [10, 11, 12, 13, 14, 15];          // POD Go's fixed blocks (wah, amp, cab, volume, FX loop, fixed EQ): change model only
+const FLEX = [1, 2, 3, 4, 5, 6, 7, 8, 9];          // the effect categories that go in the free blocks
+const canEditBlocks = () => !!(pg && pg.device && !isHelix() && catalog && catalog.podgo);
+function catEntry(model) {                         // [category id, [number, name, load, symbol]] for a model number
+  for (const c of (catalog && catalog.podgo.cats) || []) for (const sub of c.subs) for (const m of sub.models) if (m[0] === model) return [c.id, m];
+  return [null, null];
+}
+async function refreshDsp() {
+  const el = document.getElementById('dspMeter');
+  if (!canEditBlocks()) { el.hidden = true; dspNow = null; return; }
+  try { const d = await q(() => pg.dspLoad()); dspNow = d ? d[0] : null; } catch (e) { dspNow = null; }
+  if (dspNow === null) { el.hidden = true; return; }
+  el.hidden = false; el.classList.toggle('high', dspNow > 90);
+  el.querySelector('b').style.width = Math.min(100, dspNow) + '%';
+  el.querySelector('span').textContent = `DSP ${dspNow.toFixed(1)}%`;
+}
+function emptySlotToward(pos, dir) {               // the nearest empty position left (-1) or right (+1) of pos
+  const slots = pg.device.slots || [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  const order = dir < 0 ? slots.filter(p => p < pos).reverse() : slots.filter(p => p > pos);
+  return order.find(p => !blocks.find(b => b.pos === p));
+}
+function renderActions() {
+  const bar = document.getElementById('flowActions');
+  if (!canEditBlocks() || selPos === null) { bar.hidden = true; return; }
+  const b = blocks.find(x => x.pos === selPos), [cat] = b ? catEntry(b.model) : [null];
+  const flex = b && FLEX.includes(cat);
+  document.getElementById('faWhat').textContent = b ? `${posLabel(selPos)} · ${shortName(b.label)}` : `${posLabel(selPos)} · empty slot`;
+  const show = (id, on) => document.getElementById(id).hidden = !on;
+  show('faOn', !!b); document.getElementById('faOn').textContent = b && b.on ? 'Turn off' : 'Turn on';
+  show('faModel', !!b && cat !== null); show('faRemove', !!b && flex); show('faAdd', !b);
+  show('faLeft', !!b && emptySlotToward(selPos, -1) !== undefined); show('faRight', !!b && emptySlotToward(selPos, 1) !== undefined);
+  bar.querySelectorAll('button').forEach(x => x.disabled = editing);
+  bar.hidden = false;
+}
+async function blockEdit(what, fn, keep) {        // run one edit, then read the chain again
+  if (editing) return;
+  editing = true; renderActions();
+  const msg = document.getElementById('faMsg'); msg.textContent = what + '…';
+  try {
+    await q(fn);
+    await new Promise(r => setTimeout(r, 400));
+    await scan(keep);
+    await refreshDsp();
+    msg.textContent = what + ': done. Press Save to keep it.';
+  } catch (e) { msg.textContent = `${what}: the unit said no (${e.message}). Nothing changed.`; }
+  editing = false; renderFlow();
+}
+document.getElementById('faOn').onclick = () => {
+  const b = blocks.find(x => x.pos === selPos); if (!b) return;
+  blockEdit(b.on ? 'Turning off' : 'Turning on', () => pg.blockOn(b.pos, !b.on), cur && cur.live && cur.live.pos);
+};
+document.getElementById('faRemove').onclick = () => {
+  const b = blocks.find(x => x.pos === selPos); if (!b) return;
+  if (!confirm(`Remove ${shortName(b.label)} from the preset?\n\nIt's only gone for good if you then press Save; reloading the preset brings it back.`)) return;
+  blockEdit('Removing', () => pg.removeBlock(b.pos));
+};
+const moveTo = dir => {
+  const b = blocks.find(x => x.pos === selPos); if (!b) return;
+  const to = emptySlotToward(b.pos, dir); if (to === undefined) return;
+  const keep = cur && cur.live && cur.live.pos === b.pos ? to : cur && cur.live && cur.live.pos;
+  selPos = to; blockEdit('Moving', () => pg.moveBlock(b.pos, to), keep);
+};
+document.getElementById('faLeft').onclick = () => moveTo(-1);
+document.getElementById('faRight').onclick = () => moveTo(1);
+document.getElementById('faModel').onclick = () => {
+  const b = blocks.find(x => x.pos === selPos); if (!b) return;
+  const [cat, m] = catEntry(b.model);
+  openPicker({ title: `Change ${shortName(b.label)} to…`, cats: FIXED.includes(cat) ? [cat] : FLEX, start: cat, freed: m ? m[2] || 0 : 0,
+    pick: n => blockEdit('Changing model', () => pg.setModel(b.pos, n), cur && cur.live && cur.live.pos === b.pos ? b.pos : cur && cur.live && cur.live.pos) });
+};
+document.getElementById('faAdd').onclick = () => {
+  const pos = selPos;
+  const tmpl = blocks.find(x => FLEX.includes(catEntry(x.model)[0]));   // the new block starts as a copy of an effect, then takes its model
+  if (!tmpl) { document.getElementById('faMsg').textContent = 'Add needs at least one effect in the preset to start from.'; return; }
+  openPicker({ title: `Add a block at ${posLabel(pos)}`, cats: FLEX, start: FLEX[0], freed: 0,
+    pick: n => blockEdit('Adding', async () => { const raw = await pg.blockRaw(tmpl.pos); await pg.addBlock(pos, raw); await pg.setModel(pos, n); }, cur && cur.live && cur.live.pos) });
+};
+// the model picker: categories allowed in that slot, a search, and each model's DSP; models that won't fit are greyed out
+const mdDlg = document.getElementById('modelDlg');
+let mdOpts = null, mdCat = null;
+function openPicker(o) {
+  mdOpts = o; mdCat = o.start && o.cats.includes(o.start) ? o.start : o.cats[0];
+  document.getElementById('mdTitle').textContent = o.title;
+  document.getElementById('mdSearch').value = '';
+  const cats = catalog.podgo.cats.filter(c => o.cats.includes(c.id));
+  document.getElementById('mdCats').innerHTML = cats.length > 1 ? cats.map(c => `<button type="button" class="ghost" data-cat="${c.id}">${escapeHtml(c.name)}</button>`).join('') : '';
+  renderPicker(); mdDlg.showModal(); document.getElementById('mdSearch').focus();
+}
+function renderPicker() {
+  const q2 = document.getElementById('mdSearch').value.trim().toLowerCase();
+  document.querySelectorAll('#mdCats button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.cat === mdCat && !q2 ? 'true' : 'false'));
+  const cats = catalog.podgo.cats.filter(c => mdOpts.cats.includes(c.id) && (q2 || c.id === mdCat));
+  const room = dspNow === null ? null : 100 - dspNow + mdOpts.freed;
+  let html = '';
+  cats.forEach(c => c.subs.forEach(sub => {
+    const ms = sub.models.filter(m => m[1] && (!q2 || m[1].toLowerCase().includes(q2)));
+    if (!ms.length) return;
+    if (c.subs.length > 1 || q2) html += `<div class="md-sub">${escapeHtml(q2 ? c.name + ' · ' + sub.name : sub.name)}</div>`;
+    html += ms.map(m => {
+      const fits = room === null || m[2] === null || m[2] <= room + 1e-6;
+      return `<button type="button" class="ghost" data-n="${m[0]}"${fits ? '' : ' disabled title="Not enough DSP left for this model"'}>${escapeHtml(m[1])}<small>DSP ${m[2] !== null ? m[2] + '%' : '?'}${fits ? '' : ' · won\'t fit'}</small></button>`;
+    }).join('');
+  }));
+  document.getElementById('mdList').innerHTML = html || '<p class="status">No models match.</p>';
+  document.getElementById('mdDsp').textContent = room === null ? '' : `DSP free for this block: ${room.toFixed(1)}%`;
+}
+document.getElementById('mdCats').addEventListener('click', e => { const b = e.target.closest('[data-cat]'); if (!b) return; mdCat = +b.dataset.cat; document.getElementById('mdSearch').value = ''; renderPicker(); });
+document.getElementById('mdSearch').oninput = renderPicker;
+document.getElementById('mdList').addEventListener('click', e => {
+  const b = e.target.closest('[data-n]'); if (!b || b.disabled) return;
+  mdDlg.close(); mdOpts.pick(+b.dataset.n);
+});
+document.getElementById('mdCancel').onclick = () => mdDlg.close();
 function scan(keepPos) { return q(() => scanNow(keepPos)); }
 async function scanNow(keepPos) {
   if (!pg) return;
@@ -1306,7 +1467,7 @@ async function scanNow(keepPos) {
     blocks.push(info);
   }
   namSeen = !isHelix() && blocks.some(b => b.model === NAM_MODEL);
-  showFw(); renderFlow();
+  showFw(); renderFlow(); refreshDsp();
   document.getElementById('pickLabel').textContent = 'Block';
   pickSel.innerHTML = blocks.map(b => `<option value="${b.pos}"${b.names ? '' : ' disabled'}>${blockText(b)}</option>`).join('');
   const fx = b => b.names && b.on && b.symbol && setFor(b.symbol) && !/VolPan|HD2_Gain|Looper/.test(b.symbol);   // no amp (HX Effects): an effect that's on
@@ -1556,7 +1717,7 @@ async function follow(c) {
   following = true;
   try {
     if (!c) c = await q(() => pg.current());
-    plUnit = { setlist: c.setlist, preset: c.preset };
+    plUnit = { setlist: c.setlist, preset: c.preset }; selPos = null;
     await scan();                                  // a new preset: start on its amp (or the first block with tones)
     await plShowCurrent(c);
   } catch (e) { lost(e); }

@@ -473,6 +473,34 @@
              values: raw.map(function (v) { return v instanceof F32 ? v.v : v; }),
              types: raw.map(function (v) { return v instanceof F32 ? "float" : typeof v === "boolean" ? "bool" : typeof v === "number" ? "int" : "other"; }) };
   };
+  // ---- block editing: the editors' own single-block commands (POD Go Edit / HX Edit, found 2026-12-02, tested on a
+  // POD Go: notes/MORF-X-PHASE2-COMMANDS.md). Edit buffer only; nothing is saved until Save.
+  PodGo.prototype.blockRaw = async function (pos) {          // the block as the unit describes it: {0x13 kind, 0x14 {...}}
+    var r = await this.ed.request(CMD.OBJECT_INFO, new Map([[0x62, pos]]), 5000);
+    return r instanceof Map && r.get(24) instanceof Map ? r.get(24) : null;
+  };
+  PodGo.prototype.blockOn = function (pos, on) {             // 0x29 {pos, 0x3b on}
+    return this.ed.request(0x29, new Map([[0x62, pos], [0x3b, !!on]]), 5000);
+  };
+  PodGo.prototype.setModel = async function (pos, model) {  // 0x28 {pos, 0x64 {0x17, 0x19 model, 0x1a cab}}
+    var raw = await this.blockRaw(pos), cur = raw && raw.get(20) && raw.get(20).get(24);
+    var m = cur instanceof Map ? new Map(cur) : new Map([[0x17, false], [0x1a, -1]]);
+    m.set(0x19, model);
+    return this.ed.request(0x28, new Map([[0x62, pos], [0x64, m]]), 8000);
+  };
+  PodGo.prototype.moveBlock = function (from, to) {          // 0x2b {0x4b from, 0x4c to}: only into an empty position
+    return this.ed.request(0x2b, new Map([[0x4b, from], [0x4c, to]]), 8000);
+  };
+  PodGo.prototype.removeBlock = function (pos) {             // 0x1c {pos}
+    return this.ed.request(0x1c, new Map([[0x62, pos]]), 8000);
+  };
+  PodGo.prototype.addBlock = function (pos, raw) {           // 0x27 {pos, 0x63 {0x13 kind, 0x14 block}}
+    return this.ed.request(0x27, new Map([[0x62, pos], [0x63, raw]]), 8000);
+  };
+  PodGo.prototype.dspLoad = async function () {              // percent per DSP, from 0x17's key 0x53 (x100)
+    var r = await this.ed.request(CMD.CURRENT), d = r instanceof Map ? r.get(0x53) : null;
+    return Array.isArray(d) ? d.map(function (x) { return x / 100; }) : null;
+  };
   // value: a number goes as float32 (knobs, dB, Hz), unless asInt (selectors: an integer); a boolean as a boolean
   PodGo.prototype.setParam = function (pos, index, value, asInt) {
     var v = typeof value === "boolean" ? value : asInt ? Math.round(value) : new F32(value);
