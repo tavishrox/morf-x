@@ -199,6 +199,7 @@ label.chk { display: flex; gap: 8px; align-items: center; font-size: 14px; color
 .fb { min-height: clamp(28px, 4vh, 40px); font-size: clamp(10.5px, 0.95vw, 13px) !important; border-radius: 6px; border: 1px solid var(--rule); background: var(--night); color: var(--ink); padding: 3px 4px;
   font: 600 10.5px/1.15 "Roboto Condensed", "Arial Narrow", sans-serif; text-align: center; overflow: hidden; display: grid; place-items: center;
   word-break: break-word; cursor: pointer; }
+.fb span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }   /* long names: two lines */
 .fb.empty { cursor: default; border-style: dashed; opacity: 0.35; }
 .fb.off { opacity: 0.45; }
 .fb.nopad { cursor: default; }
@@ -467,7 +468,9 @@ function labelOf(id) {
   const st = /Stereo$/.test(id) ? ' (stereo)' : /Mono$/.test(id) ? ' (mono)' : '';
   return name + (st && !name.toLowerCase().includes(st.slice(2, -1)) ? st : '');
 }
+let modelNames = {};         // symbol -> the name Line 6's editors show ("4x12 1960A T75"), from model-names.json
 async function loadDefaults() {
+  try { modelNames = await (await fetch('model-names.json')).json(); } catch (e) { /* names fall back to the symbol */ }
   try {
     const d = await (await fetch('focus-defaults.json')).json();
     Object.entries(d.sets || {}).forEach(([sym, e]) => {
@@ -1233,7 +1236,7 @@ function renderFlow() {
       const bl = blocks.find(x => x.pos === p);
       if (!bl) return `<span class="fb empty" title="${posLabel(p)}: empty">·</span>`;
       const cls = ['fb', bl.on ? '' : 'off', bl.names ? '' : 'nopad', p === selPos ? 'sel' : ''].join(' ');
-      return `<button type="button" class="${cls}" data-pos="${p}" title="${posLabel(p)} · ${escapeHtml(bl.label)}${bl.on ? '' : ' (off)'}">${escapeHtml(shortName(bl.label))}</button>`;
+      return `<button type="button" class="${cls}" data-pos="${p}" title="${posLabel(p)} · ${escapeHtml(bl.label)}${bl.on ? '' : ' (off)'}"><span>${escapeHtml(shortName(bl.label))}</span></button>`;
     }).join('') + '</div>').join('') + '</div>').join('');
   flowPanel.hidden = false;
 }
@@ -1261,7 +1264,7 @@ async function scanNow(keepPos) {
     const d = describe(info);
     const set = d.symbol && setFor(d.symbol);
     info.symbol = d.symbol; info.names = d.names;
-    info.label = set ? labelOf(d.symbol) : d.symbol ? prettySymbol(d.symbol) : `model ${info.model}`;
+    info.label = set ? labelOf(d.symbol) : d.symbol ? (modelNames[d.symbol] || prettySymbol(d.symbol)) : `model ${info.model}`;
     info.amp = d.symbol ? /^HD2_(Amp|Preamp)/.test(d.symbol) : info.category === 17;
     blocks.push(info);
   }
