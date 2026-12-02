@@ -1,13 +1,27 @@
 # Changelog
 
-## 0.3.0 (2 Dec 2026)
+## 0.4.0 (2 Dec 2026)
 
-- Turn the knobs yourself: drag, scroll, double-click to type, click a switch. Changes go straight to the unit and
-  stay until you move the pad again. Turning a knob on the unit moves MORF-X's knob too. Tested on a POD Go.
-- Real ranges and units on every knob (dB, Hz, ms, %, pan), from Line 6's own model data.
-- Signal flow: a full-width strip showing each path's blocks in order (every DSP and path on a Helix), with on/off,
-  and click a block to work on it. Hide/Show to fold it away.
-- Block names as Line 6's editors show them, e.g. "4x12 1960A T75" and "FX Loop 1".
+Everything since 0.2.6 in one release (0.3.0 was out briefly and is included here).
+
+- Turn the knobs yourself: drag, scroll, double-click to type, click a switch, with real ranges and units (dB, Hz,
+  ms, %, pan) from Line 6's own model data. Turning a knob on the unit moves MORF-X's knob too.
+- Signal flow: a full-width strip of every block, path by path, with Line 6's category colours, a line showing where
+  the signal goes, and each path's output. Blocks added, removed or moved on the unit show up straight away.
+- Edit the chain (POD Go and HX Effects): change a block's model from Line 6's own model list (models that won't fit
+  the DSP are greyed out), add and remove blocks, move them by dragging, double-click to turn a block on or off.
+- HX Effects: path B always shown; add blocks to it, move blocks between paths, drag the split and merge, and switch
+  path B between merging back and its own output.
+- DSP meter: a spectrum-style meter in the top panel, green to red (red from 80%).
+- NAM A2 Lite (ToneShift NAM firmware): shown as its own block with its own knobs; click its title to pick a capture
+  by name from the unit's IR slots. MORF-X spots the NAM firmware from the DSP use (reads only), or you can say.
+- Favourites: save a block's settings by name, use them on the block or put them in one of the pad's five tones;
+  export all or one at a time, and import.
+- Settings: glide, edge padding on the pad (the outer 6% counts as the edge), return or snap on release.
+- Versions (desktop app): pick any released version, to go back or forward; Skip this version on the update bar.
+- Feedback button, and a notice when a unit hasn't been tested with MORF-X yet.
+- Block editing is tested on the POD Go and HX Effects; on other units it stays off until tested (the pad and knobs
+  work everywhere).
 
 ## 0.2.6 (24 Nov 2026)
 
