@@ -224,6 +224,20 @@ label.chk { display: flex; gap: 8px; align-items: center; font-size: 14px; color
 .askdlg .row { display: flex; gap: 10px; justify-content: flex-end; }
 .askdlg::backdrop { background: #0008; }
 .head-btns { display: flex; gap: 8px; }
+.in-app .set-ver { display: grid; gap: 8px; }
+.verdlg { width: min(640px, 94vw); }
+.verdlg h2 { margin: 0 0 6px; }
+.ver-list { display: grid; gap: 8px; max-height: 56vh; overflow: auto; margin: 12px 0 14px; }
+.ver { border: 1px solid var(--rule); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; }
+.ver.cur { border-color: var(--accent); }
+.ver-top { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.ver-top b { font-size: 16px; }
+.ver-top .tag { font: 600 11px "IBM Plex Mono", monospace; padding: 2px 7px; border-radius: 6px; background: var(--rule); color: var(--ink); }
+.ver-top .tag.now { background: var(--accent); color: var(--accent-ink); }
+.ver-top .sp { flex: 1; }
+.ver-top a.btn { padding: 6px 12px; font-size: 13px; text-decoration: none; }
+.ver details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+.ver pre { white-space: pre-wrap; font: 12px/1.45 "IBM Plex Mono", monospace; color: var(--muted); margin: 6px 0 0; }
 .favdlg { width: min(620px, 94vw); }
 .favdlg h2 { margin: 0 0 4px; }
 .fav-save { display: flex; gap: 8px; margin: 12px 0; }
@@ -341,7 +355,7 @@ kbd { font: 12px var(--mono); border: 1px solid var(--rule); border-bottom-width
 </head>
 <body>
 <nav class="neon-nav" aria-label="Pages"><div class="in"><a class="neon-logo" href="https://tavishrox.github.io/pod-go-nam-lite/web/pod-go/">ToneShift</a><div class="links"><a href="https://tavishrox.github.io/pod-go-nam-lite/web/pod-go/">NAM for POD Go</a><a href="https://tavishrox.github.io/pod-go-nam-lite/web/pod-go/converter.html">Converter</a><a href="../">About MORF-X</a><a href="index.html" aria-current="page">MORF-X</a><a href="https://github.com/tavishrox/morf-x">GitHub</a></div></div></nav>
-<div class="update-bar" id="updBar" hidden><span id="updText"></span><a id="updGet" class="btn" href="#" target="_blank" rel="noopener">Get it</a><button id="updX" class="ghost" type="button" aria-label="Hide">✕</button></div>
+<div class="update-bar" id="updBar" hidden><span id="updText"></span><a id="updGet" class="btn" href="#" target="_blank" rel="noopener">Get it</a><button id="updSkip" class="ghost" type="button" title="Don't tell me about this version again">Skip this version</button><button id="updX" class="ghost" type="button" aria-label="Not now" title="Not now">✕</button></div>
 <div class="update-bar warn-bar" id="warnBar" hidden><span id="warnText"></span><button class="ghost small" id="warnFb" type="button">Send feedback</button><button class="ghost small" id="warnOk" type="button">OK</button></div>
 <div class="wrap">
   <header class="topbar">
@@ -433,6 +447,9 @@ kbd { font: 12px var(--mono); border: 1px solid var(--rule); border-bottom-width
     <label class="chk"><input type="checkbox" id="snap"> Snap to nearest tone on release</label>
     <label class="chk"><input type="checkbox" id="showPos"> Show the pad's position under it</label>
     <p class="status">Kept on this computer.</p>
+    <div class="app-only set-ver"><div class="group">Versions</div>
+      <p class="status"><span id="setVer">MORF-X</span>. Go back to an earlier version, or pick a newer one.</p>
+      <button class="ghost" id="verOpen" type="button">Choose a version…</button></div>
     <div class="row"><button id="setClose" type="button">Done</button></div>
   </dialog>
   <dialog id="fbDlg" class="savedlg askdlg">
@@ -441,6 +458,12 @@ kbd { font: 12px var(--mono); border: 1px solid var(--rule); border-bottom-width
     <textarea id="fbText" rows="6" placeholder="What happened, or what would you like?"></textarea>
     <pre class="fb-info" id="fbInfo"></pre>
     <div class="row"><button class="ghost" id="fbClose" type="button">Close</button><button class="ghost" id="fbCopy" type="button">Copy</button><a class="btn" id="fbMail" href="#">Email it</a></div>
+  </dialog>
+  <dialog id="verDlg" class="savedlg askdlg verdlg">
+    <h2>Choose a version</h2>
+    <p class="status">Download the version you want and install it the way you installed MORF-X, replacing this one. Your tones, favourites and settings stay: they're kept on this computer, not inside the app. An older version simply doesn't show what it didn't have yet.</p>
+    <div class="ver-list" id="verList"></div>
+    <div class="row"><button class="ghost" id="verClose" type="button">Close</button></div>
   </dialog>
   <dialog id="favDlg" class="savedlg askdlg favdlg">
     <h2 id="favTitle">Favourites</h2>
@@ -827,7 +850,29 @@ edgeEl.oninput = () => { showEdge(); saveSettings(); }; showEdge();
 ['spring', 'snap', 'showPos'].forEach(k => document.getElementById(k).onchange = saveSettings);
 document.getElementById('spring').addEventListener('change', e => { if (e.target.checked) { document.getElementById('snap').checked = false; saveSettings(); } });
 document.getElementById('snap').addEventListener('change', e => { if (e.target.checked) { document.getElementById('spring').checked = false; saveSettings(); } });
-document.getElementById('setBtn').onclick = () => document.getElementById('setDlg').showModal();
+document.getElementById('setBtn').onclick = () => {
+  document.getElementById('setVer').textContent = document.getElementById('verText').textContent || 'MORF-X';
+  document.getElementById('setDlg').showModal();
+};
+// Versions (the app only): every published release, newest first, with this computer's download
+const verDlg = document.getElementById('verDlg');
+document.getElementById('verClose').onclick = () => verDlg.close();
+document.getElementById('verOpen').onclick = async () => {
+  const el = document.getElementById('verList');
+  el.innerHTML = '<p class="status">Asking GitHub for the versions…</p>';
+  verDlg.showModal();
+  let d = null; try { d = await (await fetch('/__releases')).json(); } catch (e) { d = { error: String(e) }; }
+  if (!d || d.error || !d.releases) { el.innerHTML = `<p class="status">Couldn't get the list (offline?). The versions are also on <a href="https://github.com/tavishrox/morf-x/releases" target="_blank" rel="noopener">GitHub</a>.</p>`; return; }
+  const newest = d.releases.find(r => !r.prerelease);
+  el.innerHTML = d.releases.map(r => {
+    const isCur = r.version === d.current, date = r.date ? new Date(r.date).toLocaleDateString() : '';
+    const tags = (isCur ? '<span class="tag now">You have this</span>' : '') + (r === newest ? '<span class="tag">Newest</span>' : '') + (r.prerelease ? '<span class="tag">Test build</span>' : '');
+    const get = r.download ? `<a class="btn${isCur ? ' ghost' : ''}" href="${escapeHtml(r.download)}" target="_blank" rel="noopener" title="${escapeHtml(r.file || '')}">Download${d.computer ? ' for ' + escapeHtml(d.computer.replace(/-/g, ' ')) : ''}</a>`
+      : `<a class="btn ghost" href="${escapeHtml(r.page)}" target="_blank" rel="noopener">Release page</a>`;
+    return `<div class="ver${isCur ? ' cur' : ''}"><div class="ver-top"><b>${escapeHtml(r.version)}</b><span class="status">${escapeHtml(date)}</span>${tags}<span class="sp"></span>${get}</div>` +
+      (r.notes ? `<details><summary>What changed</summary><pre>${escapeHtml(r.notes)}</pre></details>` : '') + '</div>';
+  }).join('') || '<p class="status">No versions published yet.</p>';
+};
 document.getElementById('setClose').onclick = () => document.getElementById('setDlg').close();
 
 // ---- canvas ----
@@ -1299,7 +1344,8 @@ async function checkUpdate(manual) {
 if (document.documentElement.classList.contains('in-app')) {
   setTimeout(() => checkUpdate(false), 2500);
   document.getElementById('updBtn').onclick = () => checkUpdate(true);
-  document.getElementById('updX').onclick = () => {
+  document.getElementById('updX').onclick = () => { document.getElementById('updBar').hidden = true; };   // not now: asks again next start
+  document.getElementById('updSkip').onclick = () => {
     document.getElementById('updBar').hidden = true;
     try { localStorage.setItem('morfx-hide-update', (document.getElementById('updText').textContent.match(/X ([\d.]+)/) || [])[1] || ''); } catch (e) {}
   };
