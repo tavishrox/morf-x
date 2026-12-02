@@ -259,6 +259,9 @@ label.chk { display: flex; gap: 8px; align-items: center; font-size: 14px; color
 .lcd { background: var(--night); border-radius: 6px; border: 1px solid var(--rule); box-shadow: inset 0 0 0 3px #0a0816, 0 1px 0 #ffffff0d;
   padding: 10px 10px 12px; font-family: "Roboto Condensed", "Arial Narrow", sans-serif; color: var(--ink); }
 .lcd-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+.lcd-chip.pick { cursor: pointer; }
+.lcd-chip.pick::after { content: " ▾"; }
+.lcd-chip.pick:hover { filter: brightness(1.12); }
 .lcd-chip { --c: var(--accent); background: var(--c); color: var(--accent-ink); font: 700 15px/1 "Roboto Condensed", sans-serif; padding: 6px 10px;
   border-radius: 3px; max-width: 75%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lcd-page { font: 600 12px/1 "Roboto Condensed", sans-serif; color: var(--muted); display: flex; gap: 4px; align-items: center; }
@@ -643,6 +646,9 @@ function namTitle() {                              // the chip shows the capture
   document.getElementById('lcdChip').textContent = `NAM A2 Lite · ${slot}${nm ? ' ' + nm : irs ? ' (empty slot)' : ''}`;
 }
 const irDlg = document.getElementById('irDlg');
+{ const chip = document.getElementById('lcdChip');
+  chip.addEventListener('click', () => { if (chip.classList.contains('pick')) openIrPicker('Model'); });
+  chip.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && chip.classList.contains('pick')) { e.preventDefault(); openIrPicker('Model'); } }); }
 async function openIrPicker(n) {
   const sp = cur.namK[n]; if (!sp) return;
   document.getElementById('irList').innerHTML = '<p class="status">Reading the unit\'s IR slots…</p>';
@@ -825,6 +831,9 @@ function buildPanels() {
   document.getElementById('nowTitle').textContent = cur.live ? 'Block now' : 'Tones';
   const colour = 'var(--accent)', chip = document.getElementById('lcdChip');   // our theme, not the unit's block colours
   chip.textContent = cur.label; chip.style.setProperty('--c', colour);
+  const pickCap = !!(cur.padOff && cur.namK && cur.namK.Model);   // NAM: the title opens the list of captures
+  chip.classList.toggle('pick', pickCap); chip.title = pickCap ? 'Choose a capture' : '';
+  chip.setAttribute('role', pickCap ? 'button' : ''); chip.tabIndex = pickCap ? 0 : -1;
   if (cur.padOff) setTimeout(namTitle, 0);
   pEl.style.setProperty('--c', colour);
   // every knob at once, five to a row (a row is one of the unit's pages)
