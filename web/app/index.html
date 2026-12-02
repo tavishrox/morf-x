@@ -918,7 +918,9 @@ function frame(now) {
       r.querySelector('b').textContent = Math.round(wk * 100) + '%';
     });
     cur.names.forEach(n => {
-      const v = manual[n] !== undefined && !armed ? manual[n] : vals[n], r = pRows[n];
+      // connected and the pad not yet moved: show what the unit really has; your own turns; else the blend
+      const L = pg && cur.live, unitV = L && !armed && L.index[n] !== undefined ? L.values[L.index[n]] : undefined;
+      const v = manual[n] !== undefined && !armed ? manual[n] : unitV !== undefined ? +unitV : vals[n], r = pRows[n];
       if (v === undefined || !r) return;
       shown[n] = v;
       r.arc.setAttribute('stroke-dasharray', (Math.max(0, Math.min(1, frac(n, v))) * 100).toFixed(1) + ' 100');
