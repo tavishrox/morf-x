@@ -1451,6 +1451,21 @@ function blockText(b) {
 // Something changed on the unit (a footswitch, a block turned on or off…): read each block's on/off again and
 // update the list. Only after the unit says something changed, never on the 1 s check, so it stays quiet.
 async function refreshOnOff() {
+  if (editing) return;                              // our own edit: it reads the chain itself when done
+  // a block added, removed, moved or changed on the unit (the pedal's own editing): read the chain again
+  for (const p of (pg && pg.device && pg.device.slots) || []) {
+    if (!pg) return;
+    const info = await q(() => pg ? pg.slotInfo(p) : null).catch(() => null), b = blocks.find(x => x.pos === p);
+    const now = info && info.kind === 6 ? info.model : null;
+    if (now !== (b ? b.model : null)) { await scan(cur && cur.live && cur.live.pos); return; }
+  }
+  if (isHelix() && pg.routing) {                    // the split or merge moved on the unit
+    const g = pg.device.grid || 20;
+    for (const d of Object.keys(routing)) {
+      const r = await q(() => pg.routing(+d - 1)).catch(() => null);
+      if (JSON.stringify(r) !== JSON.stringify(routing[d])) { routing[d] = r; renderFlow(); }
+    }
+  }
   for (const b of blocks.slice()) {
     if (!pg) return;
     const info = await q(() => pg ? pg.slotInfo(b.pos) : null);
@@ -1801,18 +1816,17 @@ document.getElementById('faModel').onclick = () => {
 };
 document.getElementById('faAdd').onclick = () => {
   const pos = selPos;
-  const tmpl = blocks.find(x => FLEX().includes(catEntry(x.model)[0]));   // POD Go: the new block starts as a copy of an effect, then takes its model
-  if (!tmpl && !isHelix()) { document.getElementById('faMsg').textContent = 'Add needs at least one effect in the preset to start from.'; return; }
+  // a model change into an empty slot makes the unit build the block itself, with its defaults (POD Go and HX
+  // Effects, tested 2026-12-02), so no existing block is needed to start from
   openPicker({ title: `Add a block at ${posLabel(pos)}`, cats: FLEX(), start: FLEX()[0], freed: 0,
     pick: n => blockEdit('Adding', async () => {
-      if (isHelix()) {                                    // the HX family: the unit builds the block itself
-        if (posLabel(pos)[1] !== 'B') { await pg.setModel(pos, n); return; }
+      if (!isHelix() || posLabel(pos)[1] !== 'B') { await pg.setModel(pos, n); return; }
+      {
         // straight into path B the unit leaves the split and join off (the block gets no signal): build it in a free
         // path A slot and move it across, which wires path B in (tested 2026-12-02)
         const via = otherPathSlot(pos); if (via === undefined) throw new Error('path A needs one free slot to add into path B');
-        await pg.setModel(via, n); await pg.moveBlock(via, pos); return;
-      }
-      const raw = await pg.blockRaw(tmpl.pos); await pg.addBlock(pos, raw); await pg.setModel(pos, n); }, cur && cur.live && cur.live.pos) });
+        await pg.setModel(via, n); await pg.moveBlock(via, pos);
+      } }, cur && cur.live && cur.live.pos) });
 };
 // the model picker: categories allowed in that slot, a search, and each model's DSP; models that won't fit are greyed out
 const mdDlg = document.getElementById('modelDlg');
