@@ -237,8 +237,9 @@ label.chk { display: flex; gap: 8px; align-items: center; font-size: 14px; color
 .setdlg label.chk input { width: auto; margin: 0; }
 /* DSP meter: in the top panel, green to red as the DSP fills (red from 80%) */
 .dsp-big { margin-left: auto; display: flex; gap: 10px; align-items: center; font: 600 13px "IBM Plex Mono", monospace; color: var(--ink); }
-.dsp-big i { display: block; width: clamp(120px, 16vw, 220px); height: 14px; border-radius: 7px; background: var(--rule); overflow: hidden; }
-.dsp-big i b { display: block; height: 100%; width: 0; background: var(--dspc, #4cc38a); transition: width 200ms, background 200ms; }
+.dsp-big i { display: flex; align-items: flex-end; gap: 2px; height: 26px; }   /* LED segments, spectrum style */
+.dsp-big i b { display: block; width: clamp(4px, 0.45vw, 7px); border-radius: 1.5px; background: var(--seg); opacity: 0.16; transition: opacity 150ms, box-shadow 150ms; }
+.dsp-big i b.on { opacity: 1; box-shadow: 0 0 6px var(--seg); }
 .dsp-big span { min-width: 92px; color: var(--dspc, var(--ink)); }
 .modeldlg::backdrop { background: #0008; }
 .modeldlg h2 { margin: 0 0 2px; font-size: 20px; }
@@ -376,7 +377,7 @@ kbd { font: 12px var(--mono); border: 1px solid var(--rule); border-bottom-width
         <button id="saveAsBtn" class="ghost" hidden>Save as…</button>
         <button id="restore" class="ghost" hidden>Put the block back as it was</button>
         <button id="refresh" class="ghost" hidden>Refresh blocks</button>
-        <span class="dsp-big" id="dspMeter" hidden title="The preset's DSP use, as the unit reports it"><i><b></b></i><span></span></span>
+        <span class="dsp-big" id="dspMeter" hidden title="The preset's DSP use, as the unit reports it (red from 80%)"><i></i><span></span></span>
       </div>
       <p class="status" id="conn">Not connected: the pad runs as a simulation.</p>
     </div>
@@ -1841,7 +1842,12 @@ async function refreshDsp() {
   // green up to 50%, through amber, red from 80% (near 100% the unit refuses more blocks)
   const t = Math.max(0, Math.min(1, (dspNow - 50) / 30));
   el.style.setProperty('--dspc', `hsl(${Math.round(140 - 140 * t)} 70% 55%)`);
-  el.querySelector('b').style.width = Math.min(100, dspNow) + '%';
+  const bar = el.querySelector('i'), N = 25;          // 25 segments of 4%, each in the colour of its level, rising
+  if (bar.children.length !== N) bar.innerHTML = Array.from({ length: N }, (_, k) => {
+    const lv = (k + 1) * 100 / N, h = Math.round(140 - 140 * Math.max(0, Math.min(1, (lv - 50) / 30)));
+    return `<b style="--seg:hsl(${h} 75% 55%);height:${40 + 60 * k / (N - 1)}%"></b>`;
+  }).join('');
+  [...bar.children].forEach((b, k) => b.classList.toggle('on', dspNow >= k * 100 / N + 0.5));
   el.querySelector('span').textContent = `DSP ${dspNow.toFixed(1)}%`;
 }
 function emptySlotToward(pos, dir) {               // the nearest empty position left (-1) or right (+1) of pos, same path
