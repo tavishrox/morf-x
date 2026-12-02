@@ -218,6 +218,11 @@ label.chk { display: flex; gap: 8px; align-items: center; font-size: 14px; color
 .fb.empty.sel { opacity: 1; border-style: dashed; }
 .modeldlg { width: min(760px, 94vw); max-height: 86vh; padding: 20px 22px; border-radius: 16px; border: 1px solid var(--rule); background: var(--panel); color: var(--ink); }
 .md-list button.cur { border-color: var(--accent); color: var(--accent); }
+.askdlg { width: min(460px, 92vw); padding: 20px 22px; border-radius: 16px; border: 1px solid var(--rule); background: var(--panel); color: var(--ink); }
+.askdlg p { white-space: pre-line; margin: 0 0 14px; line-height: 1.45; }
+.askdlg input { width: 100%; margin-bottom: 14px; }
+.askdlg .row { display: flex; gap: 10px; justify-content: flex-end; }
+.askdlg::backdrop { background: #0008; }
 .modeldlg::backdrop { background: #0008; }
 .modeldlg h2 { margin: 0 0 2px; font-size: 20px; }
 .modeldlg input[type=search] { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--rule); background: var(--night); color: var(--ink); font: 400 15px var(--body); }
@@ -380,6 +385,11 @@ kbd { font: 12px var(--mono); border: 1px solid var(--rule); border-bottom-width
     <div class="row"><button class="ghost" id="mdCancel" type="button">Cancel</button></div>
   </dialog>
 
+  <dialog id="askDlg" class="savedlg askdlg">
+    <p id="askMsg"></p>
+    <input type="text" id="askText" autocomplete="off" hidden>
+    <div class="row"><button class="ghost" id="askNo" type="button">Cancel</button><button id="askYes" type="button">OK</button></div>
+  </dialog>
   <dialog id="irDlg" class="savedlg modeldlg">
     <h2>Choose a NAM capture</h2>
     <p class="status">Captures are the unit's User IR slots (import a converted capture as an IR in HX Edit / POD Go Edit).</p>
@@ -630,6 +640,23 @@ function useSet(id, label, live) {
   lastSent = {}; armed = false; manual = {}; manualQ = {}; shown = {};
   buildField(); buildPanels(); renderTabs(); renderEdit(); renderFlow();
 }
+// ---- questions in MORF-X's own dialog: the system's confirm()/prompt() freeze the page, and while frozen the unit's
+// messages go unread (the stream then stalls and block reads fail). ask() returns true/false; askText() the text or null.
+function ask(msg, yes = 'OK', no = 'Cancel', text) {
+  const dlg = document.getElementById('askDlg'), inp = document.getElementById('askText');
+  document.getElementById('askMsg').textContent = msg;
+  document.getElementById('askYes').textContent = yes; document.getElementById('askNo').textContent = no;
+  inp.hidden = text === undefined; if (text !== undefined) inp.value = text;
+  return new Promise(res => {
+    const done = v => { dlg.onclose = null; document.getElementById('askYes').onclick = document.getElementById('askNo').onclick = inp.onkeydown = null; if (dlg.open) dlg.close(); res(v); };
+    document.getElementById('askYes').onclick = () => done(text !== undefined ? inp.value : true);
+    document.getElementById('askNo').onclick = () => done(text !== undefined ? null : false);
+    inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); done(inp.value); } };
+    dlg.onclose = () => done(text !== undefined ? null : false);     // Esc
+    dlg.showModal(); if (text !== undefined) { inp.focus(); inp.select(); } else document.getElementById('askYes').focus();
+  });
+}
+const askText = (msg, value) => ask(msg, 'OK', 'Cancel', String(value));
 // ---- NAM captures: the unit's User IR slots, by name (read once per connection) ----
 let irs = null, irsFailed = false;
 async function loadIrs() {
@@ -946,10 +973,10 @@ function knobInput(d, n) {
     const base = manual[n] !== undefined ? manual[n] : shown[n], dir = e.deltaY < 0 ? 1 : -1;
     setManual(n, clampVal(n, k === 'int' ? base + dir : base + dir * knobStep(n) * (cur.namK[n] && cur.namK[n].px ? 1 : 4)));
   }, { passive: false });
-  d.addEventListener('dblclick', () => {
+  d.addEventListener('dblclick', async () => {
     const now = manual[n] !== undefined ? manual[n] : shown[n];
     const [lo, hi] = cur.ranges[n], known = cur.disp && cur.disp[n] !== undefined;
-    const a = prompt(`${n}${k === 'unit' ? ' (0 to 10)' : known || cur.namK[n] ? ` (${fmt(n, lo)} to ${fmt(n, hi)})` : ''}`, fmt(n, now));
+    const a = await askText(`${n}${k === 'unit' ? ' (0 to 10)' : known || cur.namK[n] ? ` (${fmt(n, lo)} to ${fmt(n, hi)})` : ''}`, fmt(n, now));
     if (a === null || a.trim() === '') return;
     const v = typedToValue(n, a); if (v === null) return;
     setManual(n, clampVal(n, v));
@@ -1398,9 +1425,10 @@ function showFw() {
   if (btn) {
     const other = isHelix() ? 'Xenomorph Fuzz Mono' : 'Line 6 Elektrik';
     btn.title = `Does this unit run NAM A2 Lite firmware? NAM takes ${other}'s place, and the unit can't say which it has. Click to change.`;
-    btn.onclick = () => {
-      const on = confirm(`Is this ${pg.device.name} running the NAM A2 Lite firmware?\n\nOK: yes, show ${other} as NAM A2 Lite, with NAM's knobs.\nCancel: no, it's stock firmware.`);
-      setNamFw(on); scan(cur && cur.live && cur.live.pos);
+    btn.onclick = async () => {
+      const on = await ask(`Is this ${pg.device.name} running the NAM A2 Lite firmware?\n\nYes: show ${other} as NAM A2 Lite, with NAM's knobs.\nNo: it's stock firmware.`, 'Yes, NAM firmware', 'No, stock');
+      if (on === namFw()) return;
+      setNamFw(on); if (pg) scan(cur && cur.live && cur.live.pos);
     };
   }
   el.hidden = false;
@@ -1746,9 +1774,9 @@ document.getElementById('faOn').onclick = () => {
   const b = blocks.find(x => x.pos === selPos); if (!b) return;
   blockEdit(b.on ? 'Turning off' : 'Turning on', () => pg.blockOn(b.pos, !b.on), cur && cur.live && cur.live.pos);
 };
-document.getElementById('faRemove').onclick = () => {
+document.getElementById('faRemove').onclick = async () => {
   const b = blocks.find(x => x.pos === selPos); if (!b) return;
-  if (!confirm(`Remove ${shortName(b.label)} from the preset?\n\nIt's only gone for good if you then press Save; reloading the preset brings it back.`)) return;
+  if (!await ask(`Remove ${shortName(b.label)} from the preset?\n\nIt's only gone for good if you then press Save; reloading the preset brings it back.`, 'Remove', 'Cancel')) return;
   blockEdit('Removing', () => pg.removeBlock(b.pos));
 };
 const moveTo = dir => {
@@ -1993,7 +2021,7 @@ document.getElementById('save').onclick = async () => {
   if (!pg) return;
   let c;
   try { c = await q(() => pg.current()); } catch (e) { lost(e); return; }
-  if (!confirm(`Save preset ${slotName(plLocal(c.setlist, c.preset))} "${c.name}" on your device as it sounds now?\n\nThis replaces the saved version of that preset.`)) return;
+  if (!await ask(`Save preset ${slotName(plLocal(c.setlist, c.preset))} "${c.name}" on your device as it sounds now?\n\nThis replaces the saved version of that preset.`, 'Save', 'Cancel')) return;
   armed = false;
   await q(async () => {
     busy = true;
@@ -2155,7 +2183,7 @@ plPreset.onchange = async () => {
   let c; try { c = await q(() => pg.current()); } catch (e) { lost(e); return; }
   const setlist = !plSetlist.hidden ? +plSetlist.value : c.setlist;
   if (setlist === c.setlist && preset === plLocal(c.setlist, c.preset)) return;
-  if (c.edited && !confirm(`"${c.name}" (${slotName(plLocal(c.setlist, c.preset))}) has unsaved changes on the unit.\n\nLoad ${slotName(preset)} anyway? The changes will be lost.`)) {
+  if (c.edited && !await ask(`"${c.name}" (${slotName(plLocal(c.setlist, c.preset))}) has unsaved changes on the unit.\n\nLoad ${slotName(preset)} anyway? The changes will be lost.`, 'Load anyway', 'Cancel')) {
     if (!plSetlist.hidden) plSetlist.value = c.setlist;
     await plFill(c.setlist, plLocal(c.setlist, c.preset)); return;
   }
