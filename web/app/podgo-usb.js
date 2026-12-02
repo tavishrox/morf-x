@@ -479,6 +479,18 @@
     var r = await this.ed.request(CMD.OBJECT_INFO, new Map([[0x62, pos]]), 5000);
     return r instanceof Map && r.get(24) instanceof Map ? r.get(24) : null;
   };
+  // Helix family: a DSP's split and join (merge). split/join are the column each sits before (1-based; past the
+  // last column = the end); active = path B is wired in. Read from the HX Effects 2026-12-02 (split at grid
+  // position bStart-1, join at the DSP's last position); null if this unit's grid differs.
+  PodGo.prototype.routing = async function (dsp) {
+    var dev = this.device || {}, g = dev.grid || 20, b = dev.bStart || 11, base = dsp * g, ed = this.ed;
+    var read = async function (p) { var r = await ed.request(CMD.OBJECT_INFO, new Map([[0x62, p]]), 5000, true); return r instanceof Map && r.get(24) instanceof Map ? r.get(24) : null; };
+    var s = await read(base + b - 1), j = await read(base + g - 1);
+    if (!s || s.get(19) !== 2 || !j || j.get(19) !== 3) return null;
+    var sm = s.get(20), jm = j.get(20), sp = sm && sm.get(15), jp = jm && jm.get(17);
+    if (!(sp instanceof Map) || !(jp instanceof Map)) return null;
+    return { split: sp.get(13), join: jp.get(13), splitOn: !!sm.get(18), joinOn: !!jm.get(18) };
+  };
   PodGo.prototype.blockOn = function (pos, on) {             // 0x29 {pos, 0x3b on}
     return this.ed.request(0x29, new Map([[0x62, pos], [0x3b, !!on]]), 5000);
   };

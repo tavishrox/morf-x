@@ -189,7 +189,11 @@ label.chk { display: flex; gap: 8px; align-items: center; font-size: 14px; color
 .p .bar i { background: var(--accent); }
 /* signal flow: each path's blocks in order */
 .flow { display: grid; gap: 4px; }
-.flow-dsp { display: grid; gap: 6px; }
+.flow-dsp { display: grid; gap: 6px; position: relative; }
+.flow-dsp > .flow-row { position: relative; z-index: 1; }
+.wire { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; overflow: visible; }
+.wire path { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; opacity: 0.75; }
+.wire circle { fill: var(--accent); opacity: 0.9; }
 .flow-dsp + .flow-dsp { border-top: 1px dashed var(--rule); padding-top: 6px; }
 .flow-tools { display: flex; gap: 12px; align-items: center; }
 .dsp { display: flex; gap: 8px; align-items: center; font: 500 12px "IBM Plex Mono", monospace; color: var(--muted); }
@@ -231,7 +235,7 @@ label.chk { display: flex; gap: 8px; align-items: center; font-size: 14px; color
   font: 600 10.5px/1.15 "Roboto Condensed", "Arial Narrow", sans-serif; text-align: center; overflow: hidden; display: grid; place-items: center;
   word-break: break-word; cursor: pointer; }
 .fb span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }   /* long names: two lines */
-.fb.empty { cursor: default; border-style: dashed; opacity: 0.35; }
+.fb.empty { cursor: default; border-style: dashed; opacity: 0.35; background: transparent; }
 .fb.off { opacity: 0.45; }
 .fb.nopad { cursor: default; }
 .fb.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 12px #5fe0db44; color: var(--accent); }
@@ -1324,8 +1328,33 @@ function renderFlow() {
     b.style.transform = `translateX(${dx}px)`; b.style.transition = 'none';
     requestAnimationFrame(() => { b.style.transition = 'transform 160ms ease'; b.style.transform = ''; });
   });
+  drawWires();
   renderActions();
 }
+// ---- the signal's path: a line through each lane from input to output; on the Helix family path B branches off at
+// the split and comes back at the join (where the unit says they are), so a block in B the signal never reaches shows
+let routing = {};
+function drawWires() {
+  flowEl.querySelectorAll('.flow-dsp').forEach(dspEl => {
+    dspEl.querySelector('.wire')?.remove();
+    const rows = [...dspEl.querySelectorAll('.flow-row')]; if (!rows.length) return;
+    const box = dspEl.getBoundingClientRect(), cells = r => [...r.querySelectorAll('.fb')].map(c => c.getBoundingClientRect());
+    const midY = r => { const b = r.getBoundingClientRect(); return b.top + b.height / 2 - box.top; };
+    const a = rows.find(r => /A$|^$/.test(r.querySelector('.lab').textContent)) || rows[0], ac = cells(a);
+    if (!ac.length) return;
+    const x0 = ac[0].left - box.left - 10, x1 = ac[ac.length - 1].right - box.left + 6, ya = midY(a);
+    const colX = n => n <= 1 ? ac[0].left - box.left - 3 : n > ac.length ? x1 : (ac[n - 2].right + ac[n - 1].left) / 2 - box.left;
+    let d = `M${x0} ${ya}H${x1}`, dots = `<circle cx="${x0}" cy="${ya}" r="3"/><circle cx="${x1}" cy="${ya}" r="3"/>`;
+    const b = rows.find(r => /B$/.test(r.querySelector('.lab').textContent)), rt = routing[(a.querySelector('.lab').textContent || '1')[0]];
+    if (b && rt && rt.splitOn) {
+      const yb = midY(b), xs = colX(rt.split), xj = rt.joinOn ? colX(rt.join) : x1;
+      d += `M${xs} ${ya}V${yb}H${xj}` + (rt.joinOn ? `V${ya}` : '');
+      dots += `<circle cx="${xs}" cy="${ya}" r="3.5"/>` + (rt.joinOn ? `<circle cx="${xj}" cy="${ya}" r="3.5"/>` : `<circle cx="${x1}" cy="${yb}" r="3"/>`);
+    }
+    dspEl.insertAdjacentHTML('afterbegin', `<svg class="wire" aria-hidden="true"><path d="${d}"/>${dots}</svg>`);
+  });
+}
+window.addEventListener('resize', () => { if (!flowPanel.hidden) drawWires(); });
 // Hide / Show: folds the strip to its title, remembered on this computer
 const flowToggle = document.getElementById('flowToggle');
 function setFlowFolded(f) {
@@ -1535,7 +1564,13 @@ document.getElementById('faAdd').onclick = () => {
   if (!tmpl && !isHelix()) { document.getElementById('faMsg').textContent = 'Add needs at least one effect in the preset to start from.'; return; }
   openPicker({ title: `Add a block at ${posLabel(pos)}`, cats: FLEX(), start: FLEX()[0], freed: 0,
     pick: n => blockEdit('Adding', async () => {
-      if (isHelix()) { await pg.setModel(pos, n); return; }   // the HX family: the unit builds the block itself
+      if (isHelix()) {                                    // the HX family: the unit builds the block itself
+        if (posLabel(pos)[1] !== 'B') { await pg.setModel(pos, n); return; }
+        // straight into path B the unit leaves the split and join off (the block gets no signal): build it in a free
+        // path A slot and move it across, which wires path B in (tested 2026-12-02)
+        const via = otherPathSlot(pos); if (via === undefined) throw new Error('path A needs one free slot to add into path B');
+        await pg.setModel(via, n); await pg.moveBlock(via, pos); return;
+      }
       const raw = await pg.blockRaw(tmpl.pos); await pg.addBlock(pos, raw); await pg.setModel(pos, n); }, cur && cur.live && cur.live.pos) });
 };
 // the model picker: categories allowed in that slot, a search, and each model's DSP; models that won't fit are greyed out
@@ -1590,6 +1625,11 @@ async function scanNow(keepPos) {
     blocks.push(info);
   }
   namSeen = !isHelix() && blocks.some(b => b.model === NAM_MODEL);
+  routing = {};
+  if (isHelix() && pg.routing) {
+    const g = pg.device.grid || 20, dsps = [...new Set((pg.device.slots || []).map(p => Math.floor(p / g)))];
+    for (const d of dsps) { try { routing[d + 1] = await pg.routing(d); } catch (e) { routing[d + 1] = null; } }
+  }
   showFw(); renderFlow(); refreshDsp();
   document.getElementById('pickLabel').textContent = 'Block';
   pickSel.innerHTML = blocks.map(b => `<option value="${b.pos}"${b.names ? '' : ' disabled'}>${blockText(b)}</option>`).join('');
