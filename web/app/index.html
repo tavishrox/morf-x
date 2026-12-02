@@ -631,10 +631,10 @@ function useSet(id, label, live) {
   buildField(); buildPanels(); renderTabs(); renderEdit(); renderFlow();
 }
 // ---- NAM captures: the unit's User IR slots, by name (read once per connection) ----
-let irs = null;
+let irs = null, irsFailed = false;
 async function loadIrs() {
   if (irs || !pg || !pg.irList) return irs;
-  try { irs = await q(() => pg.irList()); } catch (e) { irs = []; console.debug('IR list', e); }
+  try { irs = await q(() => pg.irList()); irsFailed = false; } catch (e) { irs = []; irsFailed = true; console.debug('IR list', e); }
   return irs;
 }
 function capName(slot) { const r = irs && irs.find(x => x.slot === slot); return r ? r.name : ''; }
@@ -663,7 +663,10 @@ function renderIrs() {
   const named = !!(irs && irs.length);              // the unit listed its IRs; if not (POD Go so far), slots by number
   const all = named ? irs : Array.from({ length: 128 }, (_, i) => ({ slot: i + 1, name: '' }));
   const list = all.filter(r => (named ? r.name : true) && (!t || (r.name || '').toLowerCase().includes(t) || String(r.slot) === t));
-  document.getElementById('irList').innerHTML = (named ? '' : `<p class="status">The ${escapeHtml(pg && pg.device ? pg.device.name : 'unit')} didn't give its IR names: pick the slot number your capture is in.</p>`) +
+  const unit = escapeHtml(pg && pg.device ? pg.device.name : 'unit'), editor = isHelix() ? 'HX Edit' : 'POD Go Edit';
+  document.getElementById('irList').innerHTML = (named ? '' : irsFailed
+      ? `<p class="status">The ${unit} didn't list its IRs: pick the slot number your capture is in.</p>`
+      : `<p class="status">There are no IRs on the ${unit} yet. Convert a capture and import it as an IR in ${editor}; it then shows here by name. Until then, slots by number:</p>`) +
     (list.length ? list.map(r =>
       `<button type="button" class="ghost${r.slot === now ? ' cur' : ''}" data-slot="${r.slot}">${escapeHtml(r.name || 'IR ' + r.slot)}<small>${r.name ? 'IR ' + r.slot : ''}${r.slot === now ? (r.name ? ' · ' : '') + 'playing' : ''}</small></button>`).join('')
       : '<p class="status">No captures match.</p>');
