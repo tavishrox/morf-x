@@ -71,6 +71,7 @@ details.more > summary:hover { text-decoration: underline; }
 .conn-body { display: grid; gap: 14px; min-width: 0; }
 .unit-pic { margin: 0; display: grid; gap: 6px; justify-items: center; }
 .unit-pic img { width: 100%; height: auto; display: block; filter: drop-shadow(0 14px 22px #000a); }
+.unit-fw .linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
 .unit-pic .unit-fw { margin: 0; font: 400 11px/1.4 "IBM Plex Mono", monospace; color: var(--muted, #9a96b8); text-align: center; }
 .unit-pic figcaption { font: 500 11px/1 "IBM Plex Mono", monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
 @media (max-width: 760px) { .panel.conn:has(#unitPic:not([hidden])) { grid-template-columns: minmax(0, 1fr); } .unit-pic img { max-width: 280px; } }
@@ -117,7 +118,7 @@ button.ghost.small:hover:not(:disabled) { background: var(--accent); color: var(
 .morfx .word::after { left: 50%; top: -45%; bottom: -22%; width: 1px;
   background: linear-gradient(180deg, transparent, #5fe0db80 25%, #5fe0db80 75%, transparent); }
 .morfx .word { background: linear-gradient(180deg, #ffffff 0%, #e4e9f0 42%, #97a3b3 56%, #eef2f6 100%);
-  -webkit-background-clip: text; background-clip: text; color: transparent; white-space: nowrap; }
+  -webkit-background-clip: text; background-clip: text; color: transparent; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .morfx .x { color: #5fe0db; -webkit-text-fill-color: #5fe0db; text-shadow: 0 0 18px #5fe0db66; transition: text-shadow 0.35s ease; }
 /* a soft glow when the pointer is over the logo */
 .morfx .word { transition: filter 0.35s ease; }
@@ -167,6 +168,9 @@ button.ghost { background: transparent; color: var(--ink); border-color: var(--r
 button:disabled { opacity: 0.45; cursor: default; }
 .main { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 @media (max-width: 820px) { .main { grid-template-columns: minmax(0, 1fr); } }
+.padwrap.padoff { pointer-events: none; }
+.padwrap.padoff::after { content: "NAM A2 Lite · turn its knobs directly"; position: absolute; inset: 0; display: grid; place-items: center; background: #0b0a16c0;
+  color: var(--accent); font: 600 14px "IBM Plex Mono", monospace; text-align: center; padding: 20px; z-index: 3; }
 .padwrap { position: relative; aspect-ratio: 1; width: 100%; border-radius: 12px; overflow: hidden; background: var(--pad);
   touch-action: none; cursor: crosshair; outline: none; }
 .padwrap:focus-visible { box-shadow: 0 0 0 3px var(--accent); }
@@ -189,18 +193,113 @@ label.chk { display: flex; gap: 8px; align-items: center; font-size: 14px; color
 .p .bar i { background: var(--accent); }
 /* signal flow: each path's blocks in order */
 .flow { display: grid; gap: 4px; }
-.flow-dsp { display: grid; gap: 6px; }
+.flow-dsp { display: grid; gap: 6px; position: relative; }
+.flow-dsp > .flow-row { position: relative; z-index: 1; }
+.wire { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; overflow: visible; }
+.wire path { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; opacity: 0.75; }
+.wire circle { fill: var(--accent); opacity: 0.9; }
 .flow-dsp + .flow-dsp { border-top: 1px dashed var(--rule); padding-top: 6px; }
 .flow-tools { display: flex; gap: 12px; align-items: center; }
+.dsp { display: flex; gap: 8px; align-items: center; font: 500 12px "IBM Plex Mono", monospace; color: var(--muted); }
+.dsp i { display: block; width: 90px; height: 8px; border-radius: 4px; background: var(--rule); overflow: hidden; }
+.dsp i b { display: block; height: 100%; background: var(--accent); width: 0; }
+.dsp.high i b { background: var(--pink, #ec7bb6); }
+.flow-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--rule); }
+.flow-actions .fa-what { font: 600 13px var(--body); margin-right: 4px; }
+.flow-actions button[hidden] { display: none; }
+.fb.empty { cursor: pointer; }
+.fb.tinted { background: var(--bc); border-color: var(--bc); color: var(--bi); font-weight: 700; text-shadow: none; }
+.fb.tinted.off { background: color-mix(in srgb, var(--bc) 14%, var(--night)); border-color: color-mix(in srgb, var(--bc) 55%, var(--night)); color: color-mix(in srgb, var(--bc) 60%, #8a85a3); opacity: 1; }
+.fb.tinted.sel { box-shadow: 0 0 0 2px var(--night), 0 0 0 4px #fff; color: var(--bi); }
+.fb.tinted.off.sel { color: color-mix(in srgb, var(--bc) 70%, #fff); }
+.fb.tinted:not(.empty):not(.nopad):hover { filter: brightness(1.1); border-color: var(--bc); }
+.fb.dragging { opacity: 0.85; border-style: dashed; border-color: var(--accent); }
+.flow.can-drag .fb:not(.empty) { cursor: grab; }
+.fb.empty.sel { opacity: 1; border-style: dashed; }
+.modeldlg { width: min(760px, 94vw); max-height: 86vh; padding: 20px 22px; border-radius: 16px; border: 1px solid var(--rule); background: var(--panel); color: var(--ink); }
+.md-list button.cur { border-color: var(--accent); color: var(--accent); }
+.askdlg { width: min(460px, 92vw); padding: 20px 22px; border-radius: 16px; border: 1px solid var(--rule); background: var(--panel); color: var(--ink); }
+.askdlg p { white-space: pre-line; margin: 0 0 14px; line-height: 1.45; }
+.askdlg input { width: 100%; margin-bottom: 14px; }
+.askdlg .row { display: flex; gap: 10px; justify-content: flex-end; }
+.askdlg::backdrop { background: #0008; }
+.head-btns { display: flex; gap: 8px; }
+.in-app .set-ver { display: grid; gap: 8px; }
+.verdlg { width: min(640px, 94vw); }
+.verdlg h2 { margin: 0 0 6px; }
+.ver-list { display: grid; gap: 8px; max-height: 56vh; overflow: auto; margin: 12px 0 14px; }
+.ver { border: 1px solid var(--rule); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; }
+.ver.cur { border-color: var(--accent); }
+.ver-top { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.ver-top b { font-size: 16px; }
+.ver-top .tag { font: 600 11px "IBM Plex Mono", monospace; padding: 2px 7px; border-radius: 6px; background: var(--rule); color: var(--ink); }
+.ver-top .tag.now { background: var(--accent); color: var(--accent-ink); }
+.ver-top .sp { flex: 1; }
+.ver-top a.btn { padding: 6px 12px; font-size: 13px; text-decoration: none; }
+.ver details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+.ver pre { white-space: pre-wrap; font: 12px/1.45 "IBM Plex Mono", monospace; color: var(--muted); margin: 6px 0 0; }
+.favdlg { width: min(620px, 94vw); }
+.favdlg h2 { margin: 0 0 4px; }
+.fav-save { display: flex; gap: 8px; margin: 12px 0; }
+.fav-save input { flex: 1; }
+.fav-list { display: grid; gap: 6px; max-height: 50vh; overflow: auto; margin-bottom: 14px; }
+.fav { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 8px; }
+.fav b { flex: 1; font-weight: 600; }
+.fav small { color: var(--muted); font: 11px "IBM Plex Mono", monospace; }
+.fav select { font-size: 12px; padding: 4px; width: 150px; flex: none; }
+.fav b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fav button, .fav small { white-space: nowrap; flex: none; }
+.fav .x { padding: 4px 9px; }
+.fav-row { display: flex; gap: 8px; align-items: center; }
+.fav-row .sp { flex: 1; }
+.setdlg { display: none; }
+.setdlg[open] { display: grid; gap: 10px; }
+.setdlg h2, #fbDlg h2 { margin: 0 0 4px; }
+.setdlg .ctl { display: grid; grid-template-columns: 60px minmax(0, 1fr) 60px; gap: 10px; align-items: center; }
+.setdlg .status, #fbDlg .status { margin: 0; }
+#fbDlg { width: min(560px, 94vw); }
+#fbDlg textarea { width: 100%; box-sizing: border-box; font: 14px/1.4 var(--body); background: var(--night); color: var(--ink); border: 1px solid var(--rule); border-radius: 8px; padding: 10px; margin: 10px 0; }
+.fb-info { font: 11px/1.4 "IBM Plex Mono", monospace; color: var(--muted); white-space: pre-wrap; margin: 0 0 14px; }
+.update-bar.warn-bar { background: #3a2a10; border-bottom: 1px solid #e0a84a; color: var(--ink); font-size: 14px; }
+.warn-bar b { color: #f0b85a; }
+.setdlg label.chk { display: flex; justify-content: flex-start; gap: 10px; font-size: 14px; color: var(--ink); }
+.setdlg label.chk input { width: auto; margin: 0; }
+/* DSP meter: in the top panel, green to red as the DSP fills (red from 80%) */
+.dsp-big { margin-left: auto; display: flex; gap: 10px; align-items: center; font: 600 13px "IBM Plex Mono", monospace; color: var(--ink); }
+.dsp-big i { display: flex; align-items: flex-end; gap: 2px; height: 26px; }   /* LED segments, spectrum style */
+.dsp-big i b { display: block; width: clamp(4px, 0.45vw, 7px); border-radius: 1.5px; background: var(--seg); opacity: 0.16; transition: opacity 150ms, box-shadow 150ms; }
+.dsp-big i b.on { opacity: 1; box-shadow: 0 0 6px var(--seg); }
+.dsp-big span { min-width: 92px; color: var(--dspc, var(--ink)); }
+.modeldlg::backdrop { background: #0008; }
+.modeldlg h2 { margin: 0 0 2px; font-size: 20px; }
+.modeldlg input[type=search] { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--rule); background: var(--night); color: var(--ink); font: 400 15px var(--body); }
+.modeldlg input[type=search]:focus { outline: none; border-color: var(--accent); }
+.modeldlg .row { display: flex; justify-content: flex-end; }
+.modeldlg[open] { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto auto; gap: 10px; }
+.md-cats { display: flex; flex-wrap: wrap; gap: 6px; }
+.md-cats button { padding: 6px 10px; font-size: 13px; }
+.md-cats button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.md-list { overflow-y: auto; min-height: 200px; max-height: 50vh; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; align-content: start; }
+.md-list button { text-align: left; display: grid; gap: 2px; padding: 8px 10px; }
+.md-list button small { font: 400 11px "IBM Plex Mono", monospace; color: var(--muted); }
+.md-list button:disabled { opacity: 0.35; }
+.md-list .md-sub { grid-column: 1 / -1; font: 600 12px var(--body); color: var(--muted); margin-top: 6px; }
 .flowpanel.folded .flow, .flowpanel.folded #flowHint { display: none; }
 .flowpanel.folded .panel-head { margin-bottom: 0 !important; }
-.flow-row { display: grid; grid-template-columns: 34px repeat(var(--n), minmax(0, 1fr)); gap: 5px; align-items: stretch; }
+.flow-row { display: grid; grid-template-columns: 34px repeat(var(--n), minmax(0, 1fr)) 72px; column-gap: 16px; row-gap: 5px; align-items: stretch; }
+.flow-row .out { font: 600 10.5px/1.15 "IBM Plex Mono", monospace; color: var(--accent); align-self: center; min-width: 58px; padding-left: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.flow-row .out.none { color: var(--muted); opacity: 0.6; }
+.wire .node { fill: var(--night); stroke: var(--accent); stroke-width: 2; }
+.wire.top { z-index: 2; }
+.wire.top .node { pointer-events: all; cursor: ew-resize; }
+.wire.top .node:hover, .wire.top .node.dragging { fill: var(--accent); }
+.flow-row button.out { background: none; border: 0; cursor: pointer; text-align: left; text-decoration: underline dotted; text-underline-offset: 3px; }
 .flow-row .lab { font: 600 11px/1 "IBM Plex Mono", monospace; color: var(--muted); align-self: center; }
 .fb { min-height: clamp(28px, 4vh, 40px); font-size: clamp(10.5px, 0.95vw, 13px) !important; border-radius: 6px; border: 1px solid var(--rule); background: var(--night); color: var(--ink); padding: 3px 4px;
   font: 600 10.5px/1.15 "Roboto Condensed", "Arial Narrow", sans-serif; text-align: center; overflow: hidden; display: grid; place-items: center;
   word-break: break-word; cursor: pointer; }
 .fb span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }   /* long names: two lines */
-.fb.empty { cursor: default; border-style: dashed; opacity: 0.35; }
+.fb.empty { cursor: default; border-style: dashed; opacity: 0.35; background: transparent; }
 .fb.off { opacity: 0.45; }
 .fb.nopad { cursor: default; }
 .fb.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 12px #5fe0db44; color: var(--accent); }
@@ -212,8 +311,11 @@ label.chk { display: flex; gap: 8px; align-items: center; font-size: 14px; color
 .lcd { background: var(--night); border-radius: 6px; border: 1px solid var(--rule); box-shadow: inset 0 0 0 3px #0a0816, 0 1px 0 #ffffff0d;
   padding: 10px 10px 12px; font-family: "Roboto Condensed", "Arial Narrow", sans-serif; color: var(--ink); }
 .lcd-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+.lcd-chip.pick { cursor: pointer; }
+.lcd-chip.pick::after { content: " ▾"; }
+.lcd-chip.pick:hover { filter: brightness(1.12); }
 .lcd-chip { --c: var(--accent); background: var(--c); color: var(--accent-ink); font: 700 15px/1 "Roboto Condensed", sans-serif; padding: 6px 10px;
-  border-radius: 3px; max-width: 75%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  border-radius: 3px; max-width: 75%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lcd-page { font: 600 12px/1 "Roboto Condensed", sans-serif; color: var(--muted); display: flex; gap: 4px; align-items: center; }
 .lcd-page i { width: 6px; height: 6px; border-radius: 50%; background: #444; display: inline-block; }
 .lcd-page i.on { background: #f2f2f2; }
@@ -223,7 +325,7 @@ label.chk { display: flex; gap: 8px; align-items: center; font-size: 14px; color
 .lcd .p .trk { stroke: var(--rule); }
 .lcd .p .val { stroke: var(--c, var(--accent)); }
 .lcd .p b { font: 700 15px/1 "Roboto Condensed", sans-serif; color: var(--ink); text-align: center; }
-.lcd .p span { font: 400 12px/1.1 "Roboto Condensed", sans-serif; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lcd .p span { font: 400 12px/1.1 "Roboto Condensed", sans-serif; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lcd .p.empty { visibility: hidden; }
 .lcd-btns { display: flex; justify-content: space-between; margin-top: 8px; }
 .hw { font: 700 11px/1 "Roboto Condensed", sans-serif; letter-spacing: 0.06em; color: #d8d8d8; background: linear-gradient(#2c2c30, #1a1a1d);
@@ -253,7 +355,8 @@ kbd { font: 12px var(--mono); border: 1px solid var(--rule); border-bottom-width
 </head>
 <body>
 <nav class="neon-nav" aria-label="Pages"><div class="in"><a class="neon-logo" href="https://tavishrox.github.io/pod-go-nam-lite/web/pod-go/">ToneShift</a><div class="links"><a href="https://tavishrox.github.io/pod-go-nam-lite/web/pod-go/">NAM for POD Go</a><a href="https://tavishrox.github.io/pod-go-nam-lite/web/pod-go/converter.html">Converter</a><a href="../">About MORF-X</a><a href="index.html" aria-current="page">MORF-X</a><a href="https://github.com/tavishrox/morf-x">GitHub</a></div></div></nav>
-<div class="update-bar" id="updBar" hidden><span id="updText"></span><a id="updGet" class="btn" href="#" target="_blank" rel="noopener">Get it</a><button id="updX" class="ghost" type="button" aria-label="Hide">✕</button></div>
+<div class="update-bar" id="updBar" hidden><span id="updText"></span><a id="updGet" class="btn" href="#" target="_blank" rel="noopener">Get it</a><button id="updSkip" class="ghost" type="button" title="Don't tell me about this version again">Skip this version</button><button id="updX" class="ghost" type="button" aria-label="Not now" title="Not now">✕</button></div>
+<div class="update-bar warn-bar" id="warnBar" hidden><span id="warnText"></span><button class="ghost small" id="warnFb" type="button">Send feedback</button><button class="ghost small" id="warnOk" type="button">OK</button></div>
 <div class="wrap">
   <header class="topbar">
     <div class="brand">
@@ -261,6 +364,8 @@ kbd { font: 12px var(--mono); border: 1px solid var(--rule); border-bottom-width
       <p class="morfx-tag"><span>Find <em>your</em> tone</span></p>
     </div>
     <div class="actions">
+      <button class="ghost" id="setBtn" type="button" title="Settings">Settings</button>
+      <button class="ghost" id="fbBtn" type="button" title="Tell ToneShift what works, what doesn't, and ideas">Feedback</button>
       <details class="menu">
         <summary class="btn ghost">About</summary>
         <div class="menu-body">
@@ -301,15 +406,85 @@ kbd { font: 12px var(--mono); border: 1px solid var(--rule); border-bottom-width
         <button id="saveAsBtn" class="ghost" hidden>Save as…</button>
         <button id="restore" class="ghost" hidden>Put the block back as it was</button>
         <button id="refresh" class="ghost" hidden>Refresh blocks</button>
+        <span class="dsp-big" id="dspMeter" hidden title="The preset's DSP use, as the unit reports it (red from 80%)"><i></i><span></span></span>
       </div>
       <p class="status" id="conn">Not connected: the pad runs as a simulation.</p>
     </div>
   </section>
 
   <section class="panel flowpanel" id="flowPanel" hidden>
-    <div class="panel-head"><h2>Signal flow</h2><span class="flow-tools"><span class="status" id="flowHint">Click a block to work on it</span><button type="button" class="ghost small" id="flowToggle">Hide</button></span></div>
+    <div class="panel-head"><h2>Signal flow</h2><span class="flow-tools"><span class="status" id="flowHint">Click a block to work on it · double-click to turn it on/off · drag to move it (and the split/merge)</span><button type="button" class="ghost small" id="flowToggle">Hide</button></span></div>
     <div class="flow" id="flow"></div>
+    <div class="flow-actions" id="flowActions" hidden>
+      <span class="fa-what" id="faWhat"></span>
+      <button type="button" class="ghost small" id="faOn">Turn off</button>
+      <button type="button" class="ghost small" id="faModel">Change model…</button>
+      <button type="button" class="ghost small" id="faLeft" title="Move into the nearest empty slot to the left">◀ Move</button>
+      <button type="button" class="ghost small" id="faRight" title="Move into the nearest empty slot to the right">Move ▶</button>
+      <button type="button" class="ghost small" id="faRemove">Remove</button>
+      <button type="button" class="ghost small" id="faAdd">Add block…</button>
+      <button type="button" class="ghost small" id="faPath" hidden>To path B</button>
+      <span class="status" id="faMsg"></span>
+    </div>
   </section>
+  <dialog id="modelDlg" class="savedlg modeldlg">
+    <h2 id="mdTitle">Choose a model</h2>
+    <div class="md-cats" id="mdCats"></div>
+    <input type="search" id="mdSearch" placeholder="Search models" autocomplete="off">
+    <div class="md-list" id="mdList"></div>
+    <p class="status" id="mdDsp"></p>
+    <div class="row"><button class="ghost" id="mdCancel" type="button">Cancel</button></div>
+  </dialog>
+
+  <dialog id="setDlg" class="savedlg askdlg setdlg">
+    <h2>Settings</h2>
+    <div class="group">XY pad</div>
+    <div class="ctl"><span>Glide</span><input type="range" id="glide" min="0" max="1000" step="10" value="100"><output id="glideOut"></output></div>
+    <p class="status">How long the block takes to follow the pad: 0 jumps straight there, 1 s sweeps slowly.</p>
+    <div class="ctl"><span>Edge</span><input type="range" id="edgePad" min="0" max="20" step="1" value="6"><output id="edgeOut"></output></div>
+    <p class="status">Edge padding: the outer part of the pad already counts as the edge, so you reach the corner tones without going right into the corners.</p>
+    <label class="chk"><input type="checkbox" id="spring"> Return to centre on release</label>
+    <label class="chk"><input type="checkbox" id="snap"> Snap to nearest tone on release</label>
+    <label class="chk"><input type="checkbox" id="showPos"> Show the pad's position under it</label>
+    <p class="status">Kept on this computer.</p>
+    <div class="app-only set-ver"><div class="group">Versions</div>
+      <p class="status"><span id="setVer">MORF-X</span>. Go back to an earlier version, or pick a newer one.</p>
+      <button class="ghost" id="verOpen" type="button">Choose a version…</button></div>
+    <div class="row"><button id="setClose" type="button">Done</button></div>
+  </dialog>
+  <dialog id="fbDlg" class="savedlg askdlg">
+    <h2>Feedback</h2>
+    <p class="status">What works, what doesn't, ideas: it goes to ToneShift by email. The details below help with bugs; nothing else is sent.</p>
+    <textarea id="fbText" rows="6" placeholder="What happened, or what would you like?"></textarea>
+    <pre class="fb-info" id="fbInfo"></pre>
+    <div class="row"><button class="ghost" id="fbClose" type="button">Close</button><button class="ghost" id="fbCopy" type="button">Copy</button><a class="btn" id="fbMail" href="#">Email it</a></div>
+  </dialog>
+  <dialog id="verDlg" class="savedlg askdlg verdlg">
+    <h2>Choose a version</h2>
+    <p class="status">Download the version you want and install it the way you installed MORF-X, replacing this one. Your tones, favourites and settings stay: they're kept on this computer, not inside the app. An older version simply doesn't show what it didn't have yet.</p>
+    <div class="ver-list" id="verList"></div>
+    <div class="row"><button class="ghost" id="verClose" type="button">Close</button></div>
+  </dialog>
+  <dialog id="favDlg" class="savedlg askdlg favdlg">
+    <h2 id="favTitle">Favourites</h2>
+    <p class="status" id="favHint"></p>
+    <div class="fav-save"><input type="text" id="favName" maxlength="32" placeholder="Name, e.g. Edge of breakup"><button id="favSave" type="button">Save as favourite</button></div>
+    <div class="fav-list" id="favList"></div>
+    <div class="row fav-row"><button class="ghost" id="favImport" type="button" title="Add favourites from a file (a favourites file or a My tones file)">Import…</button><button class="ghost" id="favExport" type="button" title="Save all your favourites, every model, to a file">Export all…</button><span class="sp"></span><button class="ghost" id="favClose" type="button">Close</button></div>
+    <input type="file" id="favFile" accept=".json,application/json" multiple hidden>
+  </dialog>
+  <dialog id="askDlg" class="savedlg askdlg">
+    <p id="askMsg"></p>
+    <input type="text" id="askText" autocomplete="off" hidden>
+    <div class="row"><button class="ghost" id="askNo" type="button">Cancel</button><button id="askYes" type="button">OK</button></div>
+  </dialog>
+  <dialog id="irDlg" class="savedlg modeldlg">
+    <h2>Choose a NAM capture</h2>
+    <p class="status">Captures are the unit's User IR slots (import a converted capture as an IR in HX Edit / POD Go Edit).</p>
+    <input type="search" id="irSearch" placeholder="Search captures" autocomplete="off">
+    <div class="md-list" id="irList"></div>
+    <div class="row"><button class="ghost" id="irCancel" type="button">Cancel</button></div>
+  </dialog>
 
   <div class="main">
     <section class="panel padpanel">
@@ -319,12 +494,7 @@ kbd { font: 12px var(--mono); border: 1px solid var(--rule); border-bottom-width
         </div>
       </div>
       <div class="padctl">
-        <div class="readout"><span id="posOut">x 0.00 · y 0.00</span><span id="tgtOut">target 0.00, 0.00</span></div>
-        <div class="ctl"><span>Glide</span><input type="range" id="glide" min="0" max="1000" step="10" value="100"><output id="glideOut"></output></div>
-        <div class="row">
-          <label class="chk"><input type="checkbox" id="spring"> Return to centre on release</label>
-          <label class="chk"><input type="checkbox" id="snap"> Snap to nearest tone on release</label>
-        </div>
+        <div class="readout" id="readout" hidden><span id="posOut">x 0.00 · y 0.00</span><span id="tgtOut">target 0.00, 0.00</span></div>
       </div>
     </section>
 
@@ -334,7 +504,7 @@ kbd { font: 12px var(--mono); border: 1px solid var(--rule); border-bottom-width
         <div class="weights" id="weights"></div>
       </section>
       <section class="panel">
-        <div class="panel-head"><h2 id="nowTitle">Block now</h2><button id="editOpen" class="ghost small">Edit tones</button></div>
+        <div class="panel-head"><h2 id="nowTitle">Block now</h2><span class="head-btns"><button id="favOpen" class="ghost small" title="Save this block's settings, recall them later">Favourites</button><button id="editOpen" class="ghost small">Edit tones</button></span></div>
         <div class="lcd">
           <div class="lcd-head"><span class="lcd-chip" id="lcdChip">Block</span><span class="lcd-page" id="lcdPage"></span></div>
           <div class="params" id="params"></div>
@@ -449,7 +619,9 @@ let defaults = {};          // symbol -> { set, category } from focus-defaults.j
 let byModel = [];           // the unit's model number -> { symbol, params } for the models in focus-defaults.json
 let helixByModel = [];      // the same for the Helix family, every model, from focus-helix.json
 let mine = {};              // symbol -> set, the user's own edits
+let faves = {};             // symbol -> [{ name, values: {param: value}, at }]: saved block settings (Favourites)
 const saveMine = () => { mineDirty = true; showMine(); return store.set('mine', mine); };
+const saveFaves = () => { mineDirty = true; showMine(); return store.set('faves', faves); };
 let mineDirty = false, mineFile = null, mineFileName = '', mineSavedAt = '';
 
 // ---- the current set ----
@@ -468,13 +640,14 @@ function labelOf(id) {
   const st = /Stereo$/.test(id) ? ' (stereo)' : /Mono$/.test(id) ? ' (mono)' : '';
   return name + (st && !name.toLowerCase().includes(st.slice(2, -1)) ? st : '');
 }
-let paramInfo = null;        // Line 6's ranges: {display, models: {symbol: {param: [min, max, type, display]}}, podgo}
+let paramInfo = null, catalog = null;   // catalog: the model picker's categories, names, numbers and DSP loads        // Line 6's ranges: {display, models: {symbol: {param: [min, max, type, display]}}, podgo}
 let modelNames = {};
 // The editors' catalogues name a mono model without "Mono" (HD2_DelayAdriaticDelay) and some stereo models share it
 const bySym = (map, sym) => map && sym ? map[sym] || map[sym.replace(/(Mono|Stereo)$/, '')] : undefined;         // symbol -> the name Line 6's editors show ("4x12 1960A T75"), from model-names.json
 async function loadDefaults() {
   try { modelNames = await (await fetch('model-names.json')).json(); } catch (e) { /* names fall back to the symbol */ }
   try { paramInfo = await (await fetch('param-info.json')).json(); } catch (e) { /* ranges fall back to the tones' */ }
+  try { catalog = await (await fetch('model-catalog.json')).json(); } catch (e) { /* no model picker */ }
   try {
     const d = await (await fetch('focus-defaults.json')).json();
     Object.entries(d.sets || {}).forEach(([sym, e]) => {
@@ -524,7 +697,7 @@ function normalise(d) {        // a tone file -> a set, or null
   return set;
 }
 function useSet(id, label, live) {
-  let set = setFor(id);
+  let set = live && live.nam ? null : setFor(id);
   if (!set && live) set = setFromBlock(live);
   cur = { id, label, set, source: setFor(id) ? sourceOf(id) : 'new', live: live || null };
   cur.names = Object.keys(set.params).filter(n => behaviour(set, n) !== 'exclude' && (!live || live.index[n] !== undefined));
@@ -543,15 +716,86 @@ function useSet(id, label, live) {
       cur.disp[n] = dt;
     });
   }
+  cur.namK = {}; cur.padOff = !!(live && live.nam);
+  if (cur.padOff) cur.names.forEach(n => {          // NAM A2 Lite: its own knobs, turned directly (the pad leaves it alone)
+    const sp = NAMK[live.nam[n]]; if (!sp) return;
+    cur.kinds[n] = 'nam'; cur.namK[n] = sp; cur.ranges[n] = [sp.lo, sp.hi];
+  });
+  pad.classList.toggle('padoff', cur.padOff);
   lastSent = {}; armed = false; manual = {}; manualQ = {}; shown = {};
   buildField(); buildPanels(); renderTabs(); renderEdit(); renderFlow();
 }
+// ---- questions in MORF-X's own dialog: the system's confirm()/prompt() freeze the page, and while frozen the unit's
+// messages go unread (the stream then stalls and block reads fail). ask() returns true/false; askText() the text or null.
+function ask(msg, yes = 'OK', no = 'Cancel', text) {
+  const dlg = document.getElementById('askDlg'), inp = document.getElementById('askText');
+  document.getElementById('askMsg').textContent = msg;
+  document.getElementById('askYes').textContent = yes; document.getElementById('askNo').textContent = no;
+  inp.hidden = text === undefined; if (text !== undefined) inp.value = text;
+  return new Promise(res => {
+    const done = v => { dlg.onclose = null; document.getElementById('askYes').onclick = document.getElementById('askNo').onclick = inp.onkeydown = null; if (dlg.open) dlg.close(); res(v); };
+    document.getElementById('askYes').onclick = () => done(text !== undefined ? inp.value : true);
+    document.getElementById('askNo').onclick = () => done(text !== undefined ? null : false);
+    inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); done(inp.value); } };
+    dlg.onclose = () => done(text !== undefined ? null : false);     // Esc
+    dlg.showModal(); if (text !== undefined) { inp.focus(); inp.select(); } else document.getElementById('askYes').focus();
+  });
+}
+const askText = (msg, value) => ask(msg, 'OK', 'Cancel', String(value));
+// ---- NAM captures: the unit's User IR slots, by name (read once per connection) ----
+let irs = null, irsFailed = false;
+async function loadIrs() {
+  if (irs || !pg || !pg.irList) return irs;
+  try { irs = await q(() => pg.irList()); irsFailed = false; } catch (e) { irs = []; irsFailed = true; console.debug('IR list', e); }
+  return irs;
+}
+function capName(slot) { const r = irs && irs.find(x => x.slot === slot); return r ? r.name : ''; }
+function namTitle() {                              // the chip shows the capture playing
+  if (!cur || !cur.padOff || !cur.live) return;
+  const sp = cur.namK.Model, v = manual.Model !== undefined ? manual.Model : cur.live.values[cur.live.index.Model];
+  if (!sp || v === undefined) return;
+  const slot = sp.slot(v), nm = capName(slot);
+  document.getElementById('lcdChip').textContent = `NAM A2 Lite · ${slot}${nm ? ' ' + nm : irs && irs.length ? ' (empty slot)' : ''}`;
+}
+const irDlg = document.getElementById('irDlg');
+{ const chip = document.getElementById('lcdChip');
+  chip.addEventListener('click', () => { if (chip.classList.contains('pick')) openIrPicker('Model'); });
+  chip.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && chip.classList.contains('pick')) { e.preventDefault(); openIrPicker('Model'); } }); }
+async function openIrPicker(n) {
+  const sp = cur.namK[n]; if (!sp) return;
+  document.getElementById('irList').innerHTML = '<p class="status">Reading the unit\'s IR slots…</p>';
+  document.getElementById('irSearch').value = '';
+  irDlg.showModal();
+  await loadIrs(); renderIrs();
+}
+function renderIrs() {
+  const n = 'Model', sp = cur.namK[n]; if (!sp) return;
+  const now = sp.slot(manual[n] !== undefined ? manual[n] : cur.live.values[cur.live.index[n]]);
+  const t = document.getElementById('irSearch').value.trim().toLowerCase();
+  const named = !!(irs && irs.length);              // the unit listed its IRs; if not (POD Go so far), slots by number
+  const all = named ? irs : Array.from({ length: 128 }, (_, i) => ({ slot: i + 1, name: '' }));
+  const list = all.filter(r => (named ? r.name : true) && (!t || (r.name || '').toLowerCase().includes(t) || String(r.slot) === t));
+  const unit = escapeHtml(pg && pg.device ? pg.device.name : 'unit'), editor = isHelix() ? 'HX Edit' : 'POD Go Edit';
+  document.getElementById('irList').innerHTML = (named ? '' : irsFailed
+      ? `<p class="status">The ${unit} didn't list its IRs: pick the slot number your capture is in.</p>`
+      : `<p class="status">There are no IRs on the ${unit} yet. Convert a capture and import it as an IR in ${editor}; it then shows here by name. Until then, slots by number:</p>`) +
+    (list.length ? list.map(r =>
+      `<button type="button" class="ghost${r.slot === now ? ' cur' : ''}" data-slot="${r.slot}">${escapeHtml(r.name || 'IR ' + r.slot)}<small>${r.name ? 'IR ' + r.slot : ''}${r.slot === now ? (r.name ? ' · ' : '') + 'playing' : ''}</small></button>`).join('')
+      : '<p class="status">No captures match.</p>');
+}
+document.getElementById('irSearch').oninput = renderIrs;
+document.getElementById('irList').addEventListener('click', e => {
+  const b = e.target.closest('[data-slot]'); if (!b) return;
+  irDlg.close();
+  setManual('Model', cur.namK.Model.raw(+b.dataset.slot)); namTitle();
+});
+document.getElementById('irCancel').onclick = () => irDlg.close();
 function setFromBlock(live) {   // no tones yet: all five start as the block is now
   const set = { modelName: live.label, params: {}, regions: {} };
   live.names.forEach((n, k) => {
+    if (!n) return;                                  // a knob the block doesn't use (NAM: Elektrik's Bias)
     const t = live.types[k];
     if (t === 'float' || t === 'int' || t === 'bool') set.params[n] = { behavior: t === 'float' ? 'interpolate' : 'quantize' };
-    if (live.nam && n === 'Master') set.params[n] = { behavior: 'exclude' };   // NAM's Model knob: the capture
   });
   KEYS.forEach((k, i) => {
     set.regions[k] = { name: SLOTS[i].where };
@@ -585,7 +829,51 @@ const pos = { x: 0, y: 0 }, tgt = { x: 0, y: 0 };
 let dragging = false;
 const glide = document.getElementById('glide'), glideOut = document.getElementById('glideOut');
 const showGlide = () => glideOut.textContent = (glide.value / 1000).toFixed(2) + ' s';
-glide.oninput = showGlide; showGlide();
+// settings: kept on this computer
+let padFrac = 0.06;                        // XY pad edge padding (see toPx)
+const SETK = 'morfx-settings';
+function saveSettings() {
+  try { localStorage.setItem(SETK, JSON.stringify({ glide: +glide.value, edge: +document.getElementById('edgePad').value, spring: document.getElementById('spring').checked,
+    snap: document.getElementById('snap').checked, showPos: document.getElementById('showPos').checked })); } catch (e) {}
+  document.getElementById('readout').hidden = !document.getElementById('showPos').checked;
+}
+try {
+  const st = JSON.parse(localStorage.getItem(SETK) || '{}');
+  if (typeof st.glide === 'number') glide.value = st.glide;
+  if (typeof st.edge === 'number') document.getElementById('edgePad').value = st.edge;
+  ['spring', 'snap', 'showPos'].forEach(k => { if (typeof st[k] === 'boolean') document.getElementById(k).checked = st[k]; });
+} catch (e) {}
+document.getElementById('readout').hidden = !document.getElementById('showPos').checked;
+glide.oninput = () => { showGlide(); saveSettings(); }; showGlide();
+const edgeEl = document.getElementById('edgePad'), showEdge = () => { padFrac = +edgeEl.value / 100; document.getElementById('edgeOut').textContent = edgeEl.value + '%'; };
+edgeEl.oninput = () => { showEdge(); saveSettings(); }; showEdge();
+['spring', 'snap', 'showPos'].forEach(k => document.getElementById(k).onchange = saveSettings);
+document.getElementById('spring').addEventListener('change', e => { if (e.target.checked) { document.getElementById('snap').checked = false; saveSettings(); } });
+document.getElementById('snap').addEventListener('change', e => { if (e.target.checked) { document.getElementById('spring').checked = false; saveSettings(); } });
+document.getElementById('setBtn').onclick = () => {
+  document.getElementById('setVer').textContent = document.getElementById('verText').textContent || 'MORF-X';
+  document.getElementById('setDlg').showModal();
+};
+// Versions (the app only): every published release, newest first, with this computer's download
+const verDlg = document.getElementById('verDlg');
+document.getElementById('verClose').onclick = () => verDlg.close();
+document.getElementById('verOpen').onclick = async () => {
+  const el = document.getElementById('verList');
+  el.innerHTML = '<p class="status">Asking GitHub for the versions…</p>';
+  verDlg.showModal();
+  let d = null; try { d = await (await fetch('/__releases')).json(); } catch (e) { d = { error: String(e) }; }
+  if (!d || d.error || !d.releases) { el.innerHTML = `<p class="status">Couldn't get the list (offline?). The versions are also on <a href="https://github.com/tavishrox/morf-x/releases" target="_blank" rel="noopener">GitHub</a>.</p>`; return; }
+  const newest = d.releases.find(r => !r.prerelease);
+  el.innerHTML = d.releases.map(r => {
+    const isCur = r.version === d.current, date = r.date ? new Date(r.date).toLocaleDateString() : '';
+    const tags = (isCur ? '<span class="tag now">You have this</span>' : '') + (r === newest ? '<span class="tag">Newest</span>' : '') + (r.prerelease ? '<span class="tag">Test build</span>' : '');
+    const get = r.download ? `<a class="btn${isCur ? ' ghost' : ''}" href="${escapeHtml(r.download)}" target="_blank" rel="noopener" title="${escapeHtml(r.file || '')}">Download${d.computer ? ' for ' + escapeHtml(d.computer.replace(/-/g, ' ')) : ''}</a>`
+      : `<a class="btn ghost" href="${escapeHtml(r.page)}" target="_blank" rel="noopener">Release page</a>`;
+    return `<div class="ver${isCur ? ' cur' : ''}"><div class="ver-top"><b>${escapeHtml(r.version)}</b><span class="status">${escapeHtml(date)}</span>${tags}<span class="sp"></span>${get}</div>` +
+      (r.notes ? `<details><summary>What changed</summary><pre>${escapeHtml(r.notes)}</pre></details>` : '') + '</div>';
+  }).join('') || '<p class="status">No versions published yet.</p>';
+};
+document.getElementById('setClose').onclick = () => document.getElementById('setDlg').close();
 
 // ---- canvas ----
 const pad = document.getElementById('pad'), cv = document.getElementById('cv'), ctx = cv.getContext('2d');
@@ -599,8 +887,12 @@ function resize() {
 }
 new ResizeObserver(resize).observe(pad);
 const clamp = v => Math.max(-1, Math.min(1, v));
-const toPx = (x, y) => [(x + 1) / 2 * W, (1 - y) / 2 * H];
-const fromPx = (px, py) => [clamp(px / W * 2 - 1), clamp(1 - py / H * 2)];
+// edge padding (Settings): a margin round the pad that already counts as the edge, so the corner tones are reached
+// before the very edge of the pad; padFrac (set from Settings above) is the margin as a fraction of the pad's side
+const padM = () => padFrac * Math.min(W, H);
+const toPx = (x, y) => [(x + 1) / 2 * W, (1 - y) / 2 * H];   // drawing: the pad looks the same; only input uses the margin
+const toPxIn = (x, y) => { const m = padM(); return [m + (x + 1) / 2 * (W - 2 * m), m + (1 - y) / 2 * (H - 2 * m)]; };   // the cursor: where the pointer is
+const fromPx = (px, py) => { const m = padM(); return [clamp((px - m) / (W - 2 * m) * 2 - 1), clamp(1 - (py - m) / (H - 2 * m) * 2)]; };
 function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
 function buildField() {
   if (field) return;
@@ -638,7 +930,7 @@ function draw() {
     ctx.textBaseline = s.y > 0 ? 'top' : 'bottom';
     ctx.fillText(`${k + 1}  ${cur.set.regions[KEYS[k]].name}`, s.x === 0 ? px : px + (s.x < 0 ? -6 : 6), s.y > 0 ? py + 14 : py - 14);
   });
-  const [tx, ty] = toPx(tgt.x, tgt.y), [px, py] = toPx(pos.x, pos.y);
+  const [tx, ty] = toPxIn(tgt.x, tgt.y), [px, py] = toPxIn(pos.x, pos.y);   // under the pointer (held at the padding's line)
   ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(tx, ty); ctx.stroke();
   ctx.beginPath(); ctx.arc(tx, ty, 10, 0, Math.PI * 2); ctx.stroke();
@@ -652,11 +944,12 @@ function draw() {
 
 // ---- input ----
 function arm() {
+  if (cur && cur.padOff) { unitMsg = 'NAM A2 Lite: turn its knobs directly (the pad leaves it alone)'; return false; }
   armed = true; unitMsg = '';
   if (Object.keys(manual).length) { manual = {}; Object.values(pRows).forEach(r => r.el.classList.remove('manual')); }
 }
 function setTargetFromEvent(e) { const r = pad.getBoundingClientRect(); [tgt.x, tgt.y] = fromPx(e.clientX - r.left, e.clientY - r.top); }
-pad.addEventListener('pointerdown', e => { arm(); dragging = true; pad.setPointerCapture(e.pointerId); setTargetFromEvent(e); pad.focus(); });
+pad.addEventListener('pointerdown', e => { if (arm() === false) return; dragging = true; pad.setPointerCapture(e.pointerId); setTargetFromEvent(e); pad.focus(); });
 pad.addEventListener('pointermove', e => { if (dragging) setTargetFromEvent(e); });
 function release() {
   if (!dragging) return;
@@ -684,9 +977,9 @@ function nearest(x, y) {
 pad.addEventListener('keydown', e => {
   const step = e.shiftKey ? 0.2 : 0.05;
   const mv = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[e.key];
-  if (mv) { arm(); tgt.x = clamp(tgt.x + mv[0]); tgt.y = clamp(tgt.y + mv[1]); e.preventDefault(); return; }
+  if (mv) { if (arm() === false) return; tgt.x = clamp(tgt.x + mv[0]); tgt.y = clamp(tgt.y + mv[1]); e.preventDefault(); return; }
   const n = parseInt(e.key, 10);
-  if (n >= 1 && n <= 5) { arm(); tgt.x = SLOTS[n - 1].x; tgt.y = SLOTS[n - 1].y; e.preventDefault(); }
+  if (n >= 1 && n <= 5) { if (arm() === false) return; tgt.x = SLOTS[n - 1].x; tgt.y = SLOTS[n - 1].y; e.preventDefault(); }
 });
 
 // ---- side panels ----
@@ -697,19 +990,6 @@ const wRows = SLOTS.map(s => {
   wEl.appendChild(d); return d;
 });
 let pRows = {}, pPage = 0, pPageOf = '';
-// Block colours as on the POD Go's screen, by the tone set's category (or the model's symbol)
-const CAT_COLOUR = { amp: '#e8433e', preamp: '#e8433e', distortion: '#f2d22e', modulation: '#3d8fe6', delay: '#4cc24c',
-  reverb: '#f28a2e', dynamics: '#e6b84a', eq: '#b5c24a', wah: '#a85fd6', filter: '#a85fd6', synth: '#d65fa8',
-  pitch: '#d65fa8', volume: '#9a9a9a' };
-function blockColour() {
-  const c = cur && (defaults[cur.id] && defaults[cur.id].category || cur.set && cur.set.category);
-  if (c && CAT_COLOUR[c]) return CAT_COLOUR[c];
-  const s = cur && cur.id || '';
-  const hit = [[/Amp|Preamp|nam/i, 'amp'], [/Dist|Fuzz|Drive/i, 'distortion'], [/Delay/i, 'delay'], [/Reverb|Verb/i, 'reverb'],
-    [/Chorus|Flang|Phas|Trem|Vibe|Rotary|Mod/i, 'modulation'], [/Comp|Gate|Dyn/i, 'dynamics'], [/EQ/i, 'eq'], [/Wah/i, 'wah'],
-    [/Filter/i, 'filter'], [/Pitch|Synth/i, 'pitch'], [/Vol|Pan/i, 'volume']].find(([re]) => re.test(s));
-  return hit ? CAT_COLOUR[hit[1]] : CAT_COLOUR.amp;   // no symbol: the generic set is an amp's
-}
 const KNOB = '<svg viewBox="0 0 64 56" aria-hidden="true"><path class="trk" d="M15.03 46.97 A24 24 0 1 1 48.97 46.97" fill="none" stroke-width="6" stroke-linecap="round" pathLength="100"/>' +
   '<path class="val" d="M15.03 46.97 A24 24 0 1 1 48.97 46.97" fill="none" stroke-width="6" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/></svg>';
 function buildPanels() {
@@ -717,6 +997,10 @@ function buildPanels() {
   document.getElementById('nowTitle').textContent = cur.live ? 'Block now' : 'Tones';
   const colour = 'var(--accent)', chip = document.getElementById('lcdChip');   // our theme, not the unit's block colours
   chip.textContent = cur.label; chip.style.setProperty('--c', colour);
+  const pickCap = !!(cur.padOff && cur.namK && cur.namK.Model);   // NAM: the title opens the list of captures
+  chip.classList.toggle('pick', pickCap); chip.title = pickCap ? 'Choose a capture' : '';
+  chip.setAttribute('role', pickCap ? 'button' : ''); chip.tabIndex = pickCap ? 0 : -1;
+  if (cur.padOff) setTimeout(namTitle, 0);
   pEl.style.setProperty('--c', colour);
   // every knob at once, five to a row (a row is one of the unit's pages)
   const show = cur.names, cells = Math.max(5, Math.ceil(show.length / 5) * 5);
@@ -732,11 +1016,13 @@ function buildPanels() {
 // ---- turning the knobs yourself: the value goes to the unit (connected) and stays until the pad moves again ----
 let manual = {}, shown = {}, manualQ = {}, manualBusy = false;
 function knobStep(n) {
+  if (cur.namK[n]) return cur.namK[n].step;
   const k = cur.kinds[n], [lo, hi] = cur.ranges[n];
   if (k === 'unit') return 0.005;
   return cur.disp && cur.disp[n] !== undefined ? (hi - lo) * 0.005 : Math.max(hi - lo, Math.abs(hi) * 0.5, 1) * 0.005;
 }
 function clampVal(n, v) {
+  const sp = cur.namK[n]; if (sp) { v = Math.max(sp.lo, Math.min(sp.hi, v)); return sp.snap ? sp.snap(v) : v; }
   const k = cur.kinds[n], [lo, hi] = cur.ranges[n], known = cur.disp && cur.disp[n] !== undefined;
   if (k === 'unit') return Math.max(0, Math.min(1, v));
   if (k === 'int') return known ? Math.max(lo, Math.min(hi, Math.round(v))) : Math.max(0, Math.round(v));
@@ -744,6 +1030,7 @@ function clampVal(n, v) {
 }
 function typedToValue(n, a) {   // what you type is in the unit shown: 0-10, %, ms, s, kHz
   const k = cur.kinds[n], dt = (cur.disp && cur.disp[n]) || '', t = String(a).trim().toLowerCase(), x = parseFloat(t);
+  if (cur.namK[n] && cur.namK[n].typed) { const r = cur.namK[n].typed(t); return r === null || isNaN(r) ? null : r; }
   if (isNaN(x)) return null;
   if (k === 'unit') return x / 10;
   if (/percent/.test(dt)) return x / 100;
@@ -778,6 +1065,22 @@ function flushManual() {
 }
 function knobInput(d, n) {
   const k = cur.kinds[n];
+  if (cur.namK[n] && cur.namK[n].pick) {            // NAM's Model: click for the list of captures; the wheel steps a slot
+    d.classList.add('kbool');
+    d.title = 'Click to choose a capture · scroll to step one slot';
+    d.onclick = () => openIrPicker(n);
+    d.addEventListener('wheel', e => {
+      e.preventDefault();
+      const base = manual[n] !== undefined ? manual[n] : shown[n];
+      setManual(n, clampVal(n, base + (e.deltaY < 0 ? 1 : -1) * knobStep(n))); namTitle();
+    }, { passive: false });
+    return;
+  }
+  if (cur.namK[n] && cur.namK[n].toggle) {          // NAM's Polarity: click to flip
+    d.classList.add('kbool');
+    d.onclick = () => setManual(n, cur.namK[n].toggle(manual[n] !== undefined ? manual[n] : shown[n]));
+    return;
+  }
   if (k === 'bool') {
     d.classList.add('kbool');
     d.onclick = () => setManual(n, !(manual[n] !== undefined ? manual[n] : shown[n]));
@@ -793,7 +1096,7 @@ function knobInput(d, n) {
     const dy = y0 - e.clientY;
     if (Math.abs(dy) < 2 && !moved) return;
     moved = true;
-    const v = k === 'int' ? v0 + Math.round(dy / 14) : v0 + dy * knobStep(n) * (e.shiftKey ? 0.2 : 1);
+    const v = k === 'int' ? v0 + Math.round(dy / 14) : cur.namK[n] && cur.namK[n].px ? v0 + Math.round(dy / cur.namK[n].px) * knobStep(n) : v0 + dy * knobStep(n) * (e.shiftKey ? 0.2 : 1);
     if (v !== manual[n]) setManual(n, clampVal(n, v));
   });
   const up = () => { y0 = null; };
@@ -801,18 +1104,19 @@ function knobInput(d, n) {
   d.addEventListener('wheel', e => {
     e.preventDefault();
     const base = manual[n] !== undefined ? manual[n] : shown[n], dir = e.deltaY < 0 ? 1 : -1;
-    setManual(n, clampVal(n, k === 'int' ? base + dir : base + dir * knobStep(n) * 4));
+    setManual(n, clampVal(n, k === 'int' ? base + dir : base + dir * knobStep(n) * (cur.namK[n] && cur.namK[n].px ? 1 : 4)));
   }, { passive: false });
-  d.addEventListener('dblclick', () => {
+  d.addEventListener('dblclick', async () => {
     const now = manual[n] !== undefined ? manual[n] : shown[n];
     const [lo, hi] = cur.ranges[n], known = cur.disp && cur.disp[n] !== undefined;
-    const a = prompt(`${n}${k === 'unit' ? ' (0 to 10)' : known ? ` (${fmt(n, lo)} to ${fmt(n, hi)})` : ''}`, fmt(n, now));
+    const a = await askText(`${n}${k === 'unit' ? ' (0 to 10)' : known || cur.namK[n] ? ` (${fmt(n, lo)} to ${fmt(n, hi)})` : ''}`, fmt(n, now));
     if (a === null || a.trim() === '') return;
     const v = typedToValue(n, a); if (v === null) return;
     setManual(n, clampVal(n, v));
   });
 }
 function fmt(n, v) {
+  if (cur.namK && cur.namK[n]) return cur.namK[n].fmt(v);
   const k = cur.kinds[n], dt = (cur.disp && cur.disp[n]) || '';
   if (k === 'bool') return v ? 'on' : 'off';
   if (k === 'int') return String(Math.round(v));
@@ -825,6 +1129,7 @@ function fmt(n, v) {
   return Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(Math.abs(v) >= 10 ? 1 : 2);
 }
 function frac(n, v) {
+  if (cur.namK[n]) { const sp = cur.namK[n]; return (v - sp.lo) / (sp.hi - sp.lo); }
   const k = cur.kinds[n];
   if (k === 'bool') return v ? 1 : 0;
   if (k === 'unit') return v;
@@ -981,6 +1286,47 @@ document.addEventListener('click', e => {
   document.querySelectorAll('details.menu[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; });
 });
 if (/[?&]app=1/.test(location.search)) document.documentElement.classList.add('in-app');
+// ---- feedback: an email to ToneShift with the details that help (version, unit, firmware); nothing sent by itself
+const FB_TO = 'toneshift@gmail.com';
+function fbInfo() {
+  const ver = (document.getElementById('verText').textContent || '').replace(/^MORF-X\s*/, '') || 'web';
+  return [`MORF-X ${document.documentElement.classList.contains('in-app') ? 'app ' + ver : 'web page'}`,
+    `Device: ${pg && pg.device ? pg.device.name + (pg.device.untested ? ' (untested)' : '') : 'not connected'}`,
+    fw ? `Firmware: ${fw.version} (${fw.build || '?'})${namFw() ? ', NAM' : ''}` : null,
+    `System: ${navigator.platform || ''} · ${navigator.userAgent.match(/(Chrome|Edg|Electron)\/[\d.]+/g)?.join(' ') || ''}`].filter(Boolean).join('\n');
+}
+function fbUpdate() {
+  const info = fbInfo(), body = document.getElementById('fbText').value + '\n\n--\n' + info;
+  document.getElementById('fbInfo').textContent = info;
+  document.getElementById('fbMail').href = `mailto:${FB_TO}?subject=${encodeURIComponent('MORF-X feedback' + (pg && pg.device ? ' (' + pg.device.name + ')' : ''))}&body=${encodeURIComponent(body)}`;
+}
+function openFeedback(start) {
+  if (start && !document.getElementById('fbText').value) document.getElementById('fbText').value = start;
+  fbUpdate(); document.getElementById('fbDlg').showModal();
+}
+document.getElementById('fbBtn').onclick = () => openFeedback();
+document.getElementById('fbText').oninput = fbUpdate;
+document.getElementById('fbClose').onclick = () => document.getElementById('fbDlg').close();
+document.getElementById('fbCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText(document.getElementById('fbText').value + '\n\n--\n' + fbInfo()); document.getElementById('fbCopy').textContent = 'Copied'; }
+  catch (e) { document.getElementById('fbCopy').textContent = "Couldn't copy"; }
+  setTimeout(() => document.getElementById('fbCopy').textContent = 'Copy', 1500);
+};
+document.getElementById('fbMail').addEventListener('click', () => setTimeout(() => document.getElementById('fbDlg').close(), 300));
+// ---- a unit MORF-X hasn't been tested on: say so on connect (once per unit, until a new MORF-X)
+// Tested by ToneShift: POD Go and HX Effects (everything); the others run the pad, block editing stays off.
+function warnUntested() {
+  const bar = document.getElementById('warnBar'), d = pg && pg.device; if (!d) { bar.hidden = true; return; }
+  let msg = '';
+  if (d.untested) msg = `<b>Not tested on a ${escapeHtml(d.name)} yet.</b> MORF-X should work, but ToneShift hasn't tried it on one: back up presets you care about, and please send feedback either way.`;
+  else if (!canEditBlocks() && catalog) msg = `<b>Block editing isn't tested on the ${escapeHtml(d.name)} yet</b>, so it's off: the pad and knobs work. Tell ToneShift if you'd like to help test it.`;
+  const key = 'morfx-warned-' + d.name + '-' + ((document.getElementById('verText').textContent || '').trim());
+  let seen = false; try { seen = localStorage.getItem(key) === '1'; } catch (e) {}
+  if (!msg || seen) { bar.hidden = true; return; }
+  document.getElementById('warnText').innerHTML = msg; bar.hidden = false;
+  document.getElementById('warnOk').onclick = () => { bar.hidden = true; try { localStorage.setItem(key, '1'); } catch (e) {} };
+  document.getElementById('warnFb').onclick = () => openFeedback(`Using MORF-X on a ${d.name}: `);
+}
 // ---- desktop app: is there a newer MORF-X? (the app answers /__update from GitHub's latest release) ----
 async function checkUpdate(manual) {
   const btn = document.getElementById('updBtn'), ver = document.getElementById('verText');
@@ -998,7 +1344,8 @@ async function checkUpdate(manual) {
 if (document.documentElement.classList.contains('in-app')) {
   setTimeout(() => checkUpdate(false), 2500);
   document.getElementById('updBtn').onclick = () => checkUpdate(true);
-  document.getElementById('updX').onclick = () => {
+  document.getElementById('updX').onclick = () => { document.getElementById('updBar').hidden = true; };   // not now: asks again next start
+  document.getElementById('updSkip').onclick = () => {
     document.getElementById('updBar').hidden = true;
     try { localStorage.setItem('morfx-hide-update', (document.getElementById('updText').textContent.match(/X ([\d.]+)/) || [])[1] || ''); } catch (e) {}
   };
@@ -1051,6 +1398,115 @@ function renderEdit() {
   });
 }
 function reopen() { useSet(cur.id, cur.label, cur.live); }
+// ---- favourites: a block's settings saved by name (per model), recalled onto the block or into one of the pad's
+// five tones. Kept in this browser/app with your tones, and in the My tones file.
+const favDlg = document.getElementById('favDlg');
+function blockNow() {                              // the block as it is now (what the knobs show)
+  const out = {};
+  cur.names.forEach(n => { const v = shown[n]; if (v === undefined) return; out[n] = cur.kinds[n] === 'bool' ? !!v : +v; });
+  return out;
+}
+function renderFaves() {
+  const list = faves[cur.id] || [], spots = !cur.padOff;
+  document.getElementById('favTitle').textContent = `Favourites · ${cur.label}`;
+  document.getElementById('favHint').textContent = (cur.live ? 'Save the block as it sounds now. ' : 'Save the current blend. ') +
+    (spots ? 'Use one on the block straight away, or put it in one of the pad\'s five tones.' : 'Use one to set the block\'s knobs.');
+  document.getElementById('favList').innerHTML = list.length ? list.map((f, i) => `<div class="fav"><b>${escapeHtml(f.name)}</b>
+      <small>${Object.keys(f.values).length} settings</small>
+      <button type="button" class="ghost small" data-use="${i}">${cur.live ? 'Use on the block' : 'Hear it'}</button>
+      ${spots ? `<select data-spot="${i}" aria-label="Put into a tone"><option value="">Put in tone…</option>${SLOTS.map((sl, k) => `<option value="${k}">${k + 1} · ${sl.where}</option>`).join('')}</select>` : ''}
+      <button type="button" class="ghost small x" data-exp="${i}" title="Save just this favourite to a file">Save…</button>
+      <button type="button" class="ghost small x" data-del="${i}" title="Delete">✕</button></div>`).join('')
+    : '<p class="status">No favourites for this model yet.</p>';
+}
+document.getElementById('favOpen').onclick = () => { if (!cur) return; document.getElementById('favName').value = ''; renderFaves(); favDlg.showModal(); };
+document.getElementById('favClose').onclick = () => favDlg.close();
+document.getElementById('favSave').onclick = () => {
+  const name = document.getElementById('favName').value.trim() || `Favourite ${((faves[cur.id] || []).length) + 1}`;
+  const values = blockNow(); if (!Object.keys(values).length) return;
+  faves[cur.id] = (faves[cur.id] || []).filter(f => f.name !== name);       // the same name replaces the old one
+  faves[cur.id].push({ name, values, at: new Date().toISOString() });
+  saveFaves(); document.getElementById('favName').value = ''; renderFaves();
+};
+document.getElementById('favName').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); document.getElementById('favSave').click(); } };
+document.getElementById('favList').addEventListener('click', async e => {
+  const u = e.target.closest('[data-use]'), d = e.target.closest('[data-del]'), x = e.target.closest('[data-exp]');
+  const list = faves[cur.id] || [];
+  if (x) {                                         // just this one, to a file of its own (imports like any other)
+    const f = list[+x.dataset.exp]; if (!f) return;
+    const safe = t => String(t).replace(/^HD2_/, '').replace(/[^\w .()-]+/g, '').trim().replace(/\s+/g, '-') || 'favourite';
+    favDownload({ [cur.id]: [f] }, `${safe(cur.id.startsWith('*') ? cur.label : cur.id)}-${safe(f.name)}.json`);
+    document.getElementById('favHint').textContent = `Saved "${f.name}" to its own file.`;
+    return;
+  }
+  if (u) {                                         // onto the block now: like turning each knob (the pad lets go)
+    const f = list[+u.dataset.use]; if (!f) return;
+    Object.entries(f.values).forEach(([n, v]) => { if (cur.names.includes(n)) setManual(n, clampVal(n, v)); });
+    if (cur.padOff) namTitle();
+    favDlg.close();
+  } else if (d) {
+    const f = list[+d.dataset.del]; if (!f) return;
+    if (!await ask(`Delete the favourite "${f.name}"?`, 'Delete', 'Cancel')) return;
+    list.splice(+d.dataset.del, 1); if (!list.length) delete faves[cur.id];
+    saveFaves(); renderFaves();
+  }
+});
+// favourites to and from a file: export writes every model's favourites; import takes a favourites file or a My
+// tones file and adds what's new (a favourite with a name already used for that model, but other settings, comes in
+// as "name (imported)")
+const FAV_KIND = 'morf-x-favourites';
+function favDownload(favs, file) {                 // the app asks where to save it; a browser puts it in Downloads
+  const data = JSON.stringify({ kind: FAV_KIND, version: 1, saved: new Date().toISOString(), favourites: favs }, null, 2);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+  a.download = file; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+document.getElementById('favExport').onclick = () => {
+  const n = Object.values(faves).reduce((a, l) => a + l.length, 0);
+  if (!n) { document.getElementById('favHint').textContent = 'No favourites to export yet.'; return; }
+  favDownload(faves, 'morf-x-favourites.json');
+  document.getElementById('favHint').textContent = `Exported ${n} favourite${n === 1 ? '' : 's'} (all models) to morf-x-favourites.json.`;
+};
+const favFile = document.getElementById('favFile');
+document.getElementById('favImport').onclick = () => favFile.click();
+favFile.onchange = async () => {
+  const files = [...favFile.files]; favFile.value = ''; if (!files.length) return;
+  const src = {}, bad = [];                         // several files at once: single favourites or whole sets
+  for (const f of files) {
+    let d = null; try { d = JSON.parse(await f.text()); } catch (e) {}
+    const fv = d && (d.kind === FAV_KIND || d.kind === MY_KIND) && d.favourites && typeof d.favourites === 'object' ? d.favourites : null;
+    if (!fv) { bad.push(f.name); continue; }
+    Object.entries(fv).forEach(([id, l]) => { if (Array.isArray(l)) src[id] = (src[id] || []).concat(l); });
+  }
+  if (!Object.keys(src).length) { document.getElementById('favHint').textContent = `${bad.join(', ')}: no favourites in ${bad.length === 1 ? 'it' : 'them'} (use favourites files or a My tones file).`; return; }
+  let added = 0, same = 0;
+  Object.entries(src).forEach(([id, list]) => {
+    if (!Array.isArray(list)) return;
+    faves[id] = faves[id] || [];
+    list.forEach(fv => {
+      if (!fv || !fv.name || !fv.values || typeof fv.values !== 'object') return;
+      const old = faves[id].find(g => g.name === fv.name);
+      if (old && JSON.stringify(old.values) === JSON.stringify(fv.values)) { same++; return; }
+      let name = fv.name; if (old) { name = fv.name + ' (imported)'; let i = 2; while (faves[id].some(g => g.name === name)) name = `${fv.name} (imported ${i++})`; }
+      faves[id].push({ name, values: fv.values, at: fv.at || new Date().toISOString() }); added++;
+    });
+    if (!faves[id].length) delete faves[id];
+  });
+  await saveFaves(); renderFaves();
+  const here = (src[cur.id] || []).length;
+  document.getElementById('favHint').textContent = `Imported ${added} favourite${added === 1 ? '' : 's'}` + (same ? `; ${same} you already had` : '') +
+    `. ${here ? here + ' of them for this model.' : 'None for this model: they show when you pick their model.'}` + (bad.length ? ` Skipped (no favourites): ${bad.join(', ')}.` : '');
+};
+document.getElementById('favList').addEventListener('change', e => {
+  const sp = e.target.closest('[data-spot]'); if (!sp || sp.value === '') return;
+  const f = (faves[cur.id] || [])[+sp.dataset.spot], k = +sp.value, key = KEYS[k]; if (!f) return;
+  editSet();                                       // into tone k: its values and name
+  Object.entries(f.values).forEach(([n, v]) => { if (cur.names.includes(n)) cur.set.regions[key][n] = v; });
+  cur.set.regions[key].name = f.name;
+  saveMine(); favDlg.close(); reopen();
+  unitMsg = `"${f.name}" is now tone ${k + 1} (${SLOTS[k].where})`;
+});
 function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
 document.getElementById('capture').onclick = () => {
@@ -1090,7 +1546,7 @@ document.getElementById('resetAll').onclick = () => {
 
 const MY_KIND = 'podgo-morph-pad-my-tones';
 function myTonesJson() {
-  return JSON.stringify({ kind: MY_KIND, version: 1, saved: new Date().toISOString(), models: mine }, null, 2);
+  return JSON.stringify({ kind: MY_KIND, version: 1, saved: new Date().toISOString(), models: mine, favourites: faves }, null, 2);
 }
 function showMine() {
   const n = Object.keys(mine).length, el = document.getElementById('mineStat');
@@ -1133,6 +1589,14 @@ async function loadMyTones(text, name) {
   }
   let ok = 0;
   Object.entries(d.models).forEach(([id, set]) => { const s = normalise(set); if (s) { mine[id] = s; ok++; } });
+  if (d.favourites && typeof d.favourites === 'object') {   // favourites: add the ones not here yet (by name)
+    Object.entries(d.favourites).forEach(([id, list]) => {
+      if (!Array.isArray(list)) return;
+      faves[id] = faves[id] || [];
+      list.forEach(f => { if (f && f.name && f.values && !faves[id].some(g => g.name === f.name)) faves[id].push(f); });
+    });
+    await store.set('faves', faves);
+  }
   await saveMine();
   mineFileName = name; mineSavedAt = d.saved ? new Date(d.saved).toLocaleString() : ''; mineDirty = false; showMine();
   alert(`Loaded your tones for ${ok} model${ok === 1 ? '' : 's'}. Models not in the file are left as they were.`);
@@ -1208,13 +1672,76 @@ const STD_NAMES = ['Drive', 'Bass', 'Mid', 'Treble', 'Presence', 'ChVol', 'Maste
 // The NAM firmware puts NAM A2 Lite in Elektrik's place (model 27): same knob slots, other meanings, and Master
 // picks the capture. So that block never gets Elektrik's tones: its own set starts from the block, Master fixed.
 const NAM_MODEL = 27, NAM_ID = '*nam-a2-lite';
+// NAM A2 Lite (ToneShift / nocaseguy builds) sits in a stock model's place: POD Go Line 6 Elektrik (27), HX Effects
+// Xenomorph Fuzz Mono (555). The firmware reports the same version and build as stock, so the user says which: kept
+// per unit on this computer.
+const namHost = () => !pg || !pg.device ? null : !isHelix() ? NAM_MODEL : pg.device.name === 'HX Effects' ? 555 : null;
+const namKey = () => 'morfx-namfw-' + (pg && pg.device ? pg.device.name : '');
+function namFw() { try { const v = localStorage.getItem(namKey()); return v === '1' ? true : v === '0' ? false : null; } catch (e) { return null; } }
+function setNamFw(on, how) { try { localStorage.setItem(namKey(), on ? '1' : '0'); localStorage.setItem(namKey() + '-how', how || 'you'); } catch (e) {} }
+function namHow() { try { return localStorage.getItem(namKey() + '-how') || 'you'; } catch (e) { return 'you'; } }
+// Read-only NAM check: the unit's DSP figure is its base plus each block's cost, exactly as the editors' catalogue
+// lists them (POD Go 88.11% = 10 + 78.11 on a stock preset, 2026-12-02). NAM A2 Lite declares its own cost in the
+// host model's place (POD Go: measured +11.0% over Elektrik's 18.25% on "NAM Full Board", 2026-12-02; HX Effects 22.75% for Xenomorph Fuzz Mono's 10%), so with
+// a host block in the preset the figure shows which firmware is running. Nothing is written to the unit.
+const NAM_BASE = () => isHelix() ? 15 : 10;
+function namCheck() {
+  const host = namHost(); if (host === null || dspNow === null) return null;
+  const hosts = blocks.filter(b => b.model === host).length; if (!hosts) return null;
+  let sum = NAM_BASE();
+  for (const b of blocks) { const m = catEntry(b.model)[1]; if (!m || typeof m[2] !== 'number') return null; sum += m[2]; }
+  const extra = dspNow - sum;                      // stock: 0; NAM: about 10-13% more per NAM block
+  if (Math.abs(extra) < 0.6) return false;
+  if (extra / hosts > 5 && extra / hosts < 20) return true;
+  return null;                                     // doesn't add up either way: leave it to the user
+}
+const isNam = b => namHost() !== null && namFw() === true && b && b.model === namHost();
+// the host model's knob slots, in the unit's order -> NAM's knob and how it reads (pod-go-nam-lite ELEKTRIK_LAYOUT;
+// hx-stomp-nam-lite EQ_FX_PARAMS). null: a slot NAM doesn't use.
+const NAM_KNOBS = {
+  podgo: [['Input', 'db20'], ['Bass', 'db12'], ['Mid', 'db12'], ['Treble', 'db12'], ['High Cut', 'cut'], ['Output', 'unit'],
+          ['Model', 'slotPG'], ['Mid Freq', 'hzlog'], ['Q', 'q3f'], null, ['Polarity', 'polf']],
+  helix: [['Input', 'db20'], ['Treble', 'db12'], ['Output', 'unit'], ['Polarity', 'poli'], ['Bass', 'db12'], ['Mid', 'db12'],
+          ['Model', 'slotHX'], ['Mid Freq', 'hz'], ['Q', 'q3i'], ['High Cut', 'cut']] };
+const NUM = t => { const x = parseFloat(t); return isNaN(x) ? null : /k/.test(t) ? x * 1000 : x; };
+const sdb = x => (x > 0.05 ? '+' : '') + x.toFixed(1) + ' dB', shz = f => f >= 1000 ? (f / 1000).toFixed(2) + ' kHz' : Math.round(f) + ' Hz';
+const QS = ['0.7', '1.4', '2.8'], qIdx = t => { const x = parseFloat(t); return isNaN(x) ? null : [0.7, 1.4, 2.8].reduce((b, q, i, a) => Math.abs(q - x) < Math.abs(a[b] - x) ? i : b, 0); };
+const NAMK = {
+  db20: { lo: 0, hi: 1, step: 0.005, fmt: v => sdb((v - 0.5) * 40), typed: t => { const x = NUM(t); return x === null ? null : x / 40 + 0.5; } },
+  db12: { lo: 0, hi: 1, step: 0.005, fmt: v => sdb((v - 0.5) * 24), typed: t => { const x = NUM(t); return x === null ? null : x / 24 + 0.5; } },
+  unit: { lo: 0, hi: 1, step: 0.005, fmt: v => (v * 10).toFixed(1), typed: t => { const x = NUM(t); return x === null ? null : x / 10; } },
+  cut: { lo: 0, hi: 1, step: 0.005, fmt: v => v >= 0.995 ? 'Off' : (v * 10).toFixed(1), typed: t => /off/.test(t) ? 1 : (NUM(t) === null ? null : NUM(t) / 10) },
+  slotPG: { lo: 0, hi: 1, step: 1 / 127, px: 8, pick: true, snap: v => Math.round(v * 127) / 127, slot: v => Math.round(v * 127) + 1, raw: n => (n - 1) / 127,
+            fmt: v => 'IR ' + (Math.round(v * 127) + 1), typed: t => { const x = NUM(t.replace(/^ir\s*/, '')); return x === null ? null : (Math.round(x) - 1) / 127; } },
+  slotHX: { lo: 1, hi: 128, step: 1, px: 8, pick: true, snap: v => Math.round(v), slot: v => Math.floor(v), raw: n => n,
+            fmt: v => 'IR ' + Math.floor(v), typed: t => NUM(t.replace(/^ir\s*/, '')) },
+  hzlog: { lo: 0, hi: 1, step: 0.005, fmt: v => shz(150 * 20 ** v), typed: t => { const x = NUM(t); return x === null ? null : Math.log(Math.max(150, Math.min(3000, x)) / 150) / Math.log(20); } },
+  hz: { lo: 150, hi: 3000, step: 14.25, fmt: shz, typed: NUM },
+  q3f: { lo: 0, hi: 1, step: 1 / 3, px: 20, snap: v => (Math.min(2, Math.floor(v * 3)) + 0.5) / 3, fmt: v => QS[Math.min(2, Math.floor(v * 3))], typed: t => { const i = qIdx(t); return i === null ? null : (i + 0.5) / 3; } },
+  q3i: { lo: 0, hi: 2, step: 1, px: 20, snap: v => Math.round(v), fmt: v => QS[Math.max(0, Math.min(2, Math.round(v)))], typed: qIdx },
+  polf: { lo: 0, hi: 1, step: 1, toggle: v => v > 0.5 ? 0 : 1, fmt: v => v > 0.5 ? 'Inverted' : 'Normal' },
+  poli: { lo: 0, hi: 1, step: 1, toggle: v => v ? 0 : 1, fmt: v => v ? 'Inverted' : 'Normal' } };
 let fw = null, namSeen = false;   // the unit's firmware (read once on connect); a NAM A2 Lite block seen in this preset
 function showFw() {
   const el = document.getElementById('unitFw');
   if (!fw || !fw.version) { el.hidden = true; return; }
-  el.textContent = `Firmware ${fw.version}` + (fw.sixSnap ? ' · 6 snapshots' : '') + (namSeen ? ' · NAM' : '');
-  el.title = `Build ${fw.build || '?'}` + (fw.sixSnap ? '. Six-snapshot firmware: it sent snapshots 5 and 6.' : '') +
-    (namSeen ? ' NAM A2 Lite is in this preset (model 27, Elektrik on stock firmware).' : '');
+  const nf = namFw(), host = namHost() !== null;
+  el.innerHTML = escapeHtml(`Firmware ${fw.version}` + (fw.sixSnap ? ' · 6 snapshots' : '')) +
+    (host && (nf !== null || namSeen) ? ` · <button type="button" class="linkish" id="namFwBtn">${nf === true ? 'NAM firmware' : nf === false ? 'stock (no NAM)' : 'NAM firmware?'}</button>` : '');
+  const how = nf !== null && namHow() === 'detected';
+  el.title = `Build ${fw.build || '?'}` + (fw.sixSnap ? '. Six-snapshot firmware: it sent snapshots 5 and 6.' : '');
+  const btn = document.getElementById('namFwBtn');
+  if (btn) {
+    const other = isHelix() ? 'Xenomorph Fuzz Mono' : 'Line 6 Elektrik';
+    btn.title = how ? `Checked from the DSP use of the ${other} block in a preset (read only). Click to change.`
+      : `Does this unit run NAM A2 Lite firmware? NAM takes ${other}'s place. MORF-X checks it from the DSP use when a preset has that block; you can also say. Click to change.`;
+    if (how) btn.textContent += ' ✓';
+    btn.onclick = async () => {
+      const on = await ask(`Is this ${pg.device.name} running the NAM A2 Lite firmware?\n\nYes: show ${other} as NAM A2 Lite, with NAM's knobs.\nNo: it's stock firmware.`, 'Yes, NAM firmware', 'No, stock');
+      if (on === namFw()) return;
+      setNamFw(on); if (pg) scan(cur && cur.live && cur.live.pos);
+    };
+  }
   el.hidden = false;
 }
 const isHelix = () => !!(pg && pg.device && pg.device.family === 'helix');
@@ -1235,6 +1762,21 @@ function blockText(b) {
 // Something changed on the unit (a footswitch, a block turned on or off…): read each block's on/off again and
 // update the list. Only after the unit says something changed, never on the 1 s check, so it stays quiet.
 async function refreshOnOff() {
+  if (editing) return;                              // our own edit: it reads the chain itself when done
+  // a block added, removed, moved or changed on the unit (the pedal's own editing): read the chain again
+  for (const p of (pg && pg.device && pg.device.slots) || []) {
+    if (!pg) return;
+    const info = await q(() => pg ? pg.slotInfo(p) : null).catch(() => null), b = blocks.find(x => x.pos === p);
+    const now = info && info.kind === 6 ? info.model : null;
+    if (now !== (b ? b.model : null)) { await scan(cur && cur.live && cur.live.pos); return; }
+  }
+  if (isHelix() && pg.routing) {                    // the split or merge moved on the unit
+    const g = pg.device.grid || 20;
+    for (const d of Object.keys(routing)) {
+      const r = await q(() => pg.routing(+d - 1)).catch(() => null);
+      if (JSON.stringify(r) !== JSON.stringify(routing[d])) { routing[d] = r; renderFlow(); }
+    }
+  }
   for (const b of blocks.slice()) {
     if (!pg) return;
     const info = await q(() => pg ? pg.slotInfo(b.pos) : null);
@@ -1262,21 +1804,124 @@ function renderFlow() {
     });
     Object.keys(byKey).sort().forEach(k => {
       const pos = byKey[k];
-      if (k.endsWith('B') && !pos.some(p => blocks.find(x => x.pos === p))) return;   // path B: only when it has blocks
+      if (k.endsWith('B') && !canEditBlocks() && !pos.some(p => blocks.find(x => x.pos === p))) return;   // path B: always when you can edit, else only when it has blocks
       rows.push({ lab: k, pos });
     });
   }
-  const selPos = cur && cur.live && cur.live.pos;
+  if (selPos === null || (cur && cur.live && !blocks.find(b => b.pos === selPos) && !canEditBlocks())) selPos = cur && cur.live ? cur.live.pos : null;
+  const before = {}; flowEl.querySelectorAll('.fb[data-key]').forEach(b => before[b.dataset.key] = b.getBoundingClientRect().left);
   const dsps = [...new Set(rows.map(r => r.lab.slice(0, 1)))];
   flowEl.innerHTML = dsps.map(dk => '<div class="flow-dsp">' + rows.filter(r => r.lab.slice(0, 1) === dk).map(r => `<div class="flow-row" style="--n:${r.pos.length}"><span class="lab">${r.lab}</span>` +
     r.pos.map(p => {
-      const bl = blocks.find(x => x.pos === p);
-      if (!bl) return `<span class="fb empty" title="${posLabel(p)}: empty">·</span>`;
-      const cls = ['fb', bl.on ? '' : 'off', bl.names ? '' : 'nopad', p === selPos ? 'sel' : ''].join(' ');
-      return `<button type="button" class="${cls}" data-pos="${p}" title="${posLabel(p)} · ${escapeHtml(bl.label)}${bl.on ? '' : ' (off)'}"><span>${escapeHtml(shortName(bl.label))}</span></button>`;
-    }).join('') + '</div>').join('') + '</div>').join('');
+      const bl = drag && p in drag.layout ? drag.layout[p] : blocks.find(x => x.pos === p);
+      if (!bl) return `<button type="button" class="fb empty${p === selPos && !drag ? ' sel' : ''}" data-pos="${p}" title="${posLabel(p)}: empty${canAddBlocks() ? ' (click to add a block)' : ''}">·</button>`;
+      const cls = ['fb', bl.on ? '' : 'off', bl.names ? '' : 'nopad', (drag ? bl === drag.block : p === selPos) ? 'sel' : '', drag && bl === drag.block ? 'dragging' : ''].join(' ');
+      const col = blockColour(bl.model), sty = col ? ` style="--bc:${col};--bi:${inkOn(col)}"` : '';
+      return `<button type="button" class="${cls}${col ? ' tinted' : ''}"${sty} data-pos="${p}" data-key="${bl.pos}" title="${posLabel(p)} · ${escapeHtml(bl.label)}${bl.on ? '' : ' (off)'}"><span>${escapeHtml(shortName(bl.label))}</span></button>`;
+    }).join('') + outCell(r.lab) + '</div>').join('') + '</div>').join('');
   flowPanel.hidden = false;
+  flowEl.classList.toggle('can-drag', canEditBlocks());
+  // slide: each block moves from where it was to its new place (FLIP), so the path opens up as you drag
+  flowEl.querySelectorAll('.fb[data-key]').forEach(b => {
+    const x0 = before[b.dataset.key]; if (x0 === undefined) return;
+    const dx = x0 - b.getBoundingClientRect().left; if (!dx || b.classList.contains('dragging')) return;
+    b.style.transform = `translateX(${dx}px)`; b.style.transition = 'none';
+    requestAnimationFrame(() => { b.style.transition = 'transform 160ms ease'; b.style.transform = ''; });
+  });
+  drawWires();
+  renderActions();
 }
+// ---- the signal's path: a line through each lane from input to output; on the Helix family path B branches off at
+// the split and comes back at the join (where the unit says they are), so a block in B the signal never reaches shows
+let routing = {};
+// Line 6's output names by number, as the HX Effects shows them (1 Main L/R and 6 Send 1/2 read from the unit 2026-12-02)
+const SINKS = { 1: 'Main L/R', 6: 'Send 1/2' };
+const sinkName = n => n === null || n === undefined ? '' : SINKS[n] || `Output ${n}`;
+function outCell(lab) {                            // the lane's end: where its signal goes
+  if (!isHelix()) return '<span class="out">Out</span>';
+  const rt = routing[lab[0]], b = lab.endsWith('B');
+  if (!rt) return b ? '<span class="out none"></span>' : '<span class="out">Out</span>';
+  if (b) {
+    if (!rt.splitOn) return '<span class="out none"></span>';
+    const can = canEditBlocks() ? ' data-bout="1"' : '';
+    if (!rt.joinOn) return `<${can ? 'button type="button"' : 'span'} class="out"${can} title="Path B goes to its own output (set on the unit).${can ? ' Click to merge it back into path A.' : ''}">${escapeHtml(sinkName(rt.outB) || 'own output')}</${can ? 'button' : 'span'}>`;
+    return `<${can ? 'button type="button"' : 'span'} class="out none"${can} title="Path B merges back into path A.${can ? ' Click to send it to its own output instead.' : ''}">merges</${can ? 'button' : 'span'}>`;
+  }
+  return `<span class="out">${escapeHtml(sinkName(rt.outA) || 'Out')}</span>`;
+}
+function drawWires() {
+  flowEl.querySelectorAll('.flow-dsp').forEach(dspEl => {
+    dspEl.querySelectorAll('.wire').forEach(w => w.remove());
+    const rows = [...dspEl.querySelectorAll('.flow-row')]; if (!rows.length) return;
+    const box = dspEl.getBoundingClientRect(), cells = r => [...r.querySelectorAll('.fb')].map(c => c.getBoundingClientRect());
+    const midY = r => { const b = r.getBoundingClientRect(); return b.top + b.height / 2 - box.top; };
+    const a = rows.find(r => /A$|^$/.test(r.querySelector('.lab').textContent)) || rows[0], ac = cells(a);
+    if (!ac.length) return;
+    const outX = r => r.querySelector('.out').getBoundingClientRect().left - box.left - 4;
+    const x0 = ac[0].left - box.left - 12, x1 = outX(a), ya = midY(a), xe = ac[ac.length - 1].right - box.left + 8;
+    const colX = n => n <= 1 ? ac[0].left - box.left - 8 : n > ac.length ? xe : (ac[n - 2].right + ac[n - 1].left) / 2 - box.left;
+    let d = `M${x0} ${ya}H${x1}`, dots = `<circle cx="${x0}" cy="${ya}" r="3"/><circle cx="${x1}" cy="${ya}" r="3"/>`;
+    const dk = (a.querySelector('.lab').textContent || '1')[0];
+    const b = rows.find(r => /B$/.test(r.querySelector('.lab').textContent)), rt = nodeDrag && nodeDrag.dsp === dk ? nodeDrag.rt : routing[dk];
+    let top = '';
+    if (b && rt && rt.splitOn) {
+      const yb = midY(b), xs = colX(rt.split), xj = rt.joinOn ? colX(rt.join) : outX(b);
+      d += `M${xs} ${ya}V${yb}H${xj}` + (rt.joinOn ? `V${ya}` : '');
+      const drg = w => nodeDrag && nodeDrag.what === w ? ' dragging' : '', tip = canEditBlocks() ? ': drag to move it' : '';
+      top += `<circle class="node${drg('split')}" data-node="split" data-dsp="${dk}" cx="${xs}" cy="${ya}" r="6"><title>Split${tip}</title></circle>`;
+      if (rt.joinOn) top += `<circle class="node${drg('join')}" data-node="join" data-dsp="${dk}" cx="${xj}" cy="${ya}" r="6"><title>Merge${tip}</title></circle>`;
+      else dots += `<circle cx="${xj}" cy="${yb}" r="3"/>`;
+    }
+    dspEl.insertAdjacentHTML('afterbegin', `<svg class="wire" aria-hidden="true"><path d="${d}"/>${dots}</svg>`);
+    if (top) dspEl.insertAdjacentHTML('beforeend', `<svg class="wire top${canEditBlocks() ? '' : ' ro'}">${top}</svg>`);
+  });
+}
+window.addEventListener('resize', () => { if (!flowPanel.hidden) drawWires(); });
+// drag the split or merge along path A: it snaps between blocks, only where the unit allows it (the split before
+// path B's first block, the merge after its last); the merge's "own output" is the path B label at the end
+let nodeDrag = null;
+function bCols(dk) {                               // the columns path B's blocks sit in (1-based)
+  const g = pg.device.grid || 20, base = (+dk - 1) * g + (pg.device.bStart || 11);
+  return blocks.filter(x => posLabel(x.pos).startsWith(dk + 'B')).map(x => x.pos - base + 1);
+}
+flowEl.addEventListener('pointerdown', e => {
+  const n = e.target.closest('.node[data-node]'); if (!n || !canEditBlocks() || editing || e.button !== 0) return;
+  e.preventDefault(); e.stopPropagation();
+  const dk = n.dataset.dsp, what = n.dataset.node, rt0 = routing[dk]; if (!rt0) return;
+  const dspEl = n.closest('.flow-dsp'), a = dspEl.querySelector('.flow-row'), cells = [...a.querySelectorAll('.fb')].map(c => c.getBoundingClientRect());
+  const cols = bCols(dk), ncol = cells.length;
+  const lo = what === 'split' ? 1 : Math.max(cols.length ? Math.max(...cols) + 1 : 1, rt0.split + 1);
+  const hi = what === 'split' ? Math.min(cols.length ? Math.min(...cols) : ncol, rt0.joinOn ? rt0.join - 1 : ncol) : ncol + 1;
+  const at = x => {                                // the junction nearest x: before column c (ncol+1 = after the last)
+    let best = lo, bd = Infinity;
+    for (let c = lo; c <= hi; c++) {
+      const jx = c <= 1 ? cells[0].left : c > ncol ? cells[ncol - 1].right : (cells[c - 2].right + cells[c - 1].left) / 2;
+      if (Math.abs(jx - x) < bd) { bd = Math.abs(jx - x); best = c; }
+    }
+    return best;
+  };
+  nodeDrag = { dsp: dk, what, rt: { ...rt0 } };
+  const move = ev => { const c = at(ev.clientX); if (nodeDrag.rt[what] !== c) { nodeDrag.rt[what] = c; drawWires(); } };
+  const up = () => {
+    window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up);
+    const c = nodeDrag.rt[what]; nodeDrag = null;
+    if (c === rt0[what]) { drawWires(); return; }
+    routing[dk] = { ...rt0, [what]: c };
+    blockEdit(what === 'split' ? 'Moving the split' : 'Moving the merge', () => what === 'split' ? pg.moveSplit(+dk - 1, c) : pg.moveJoin(+dk - 1, c), cur && cur.live && cur.live.pos);
+  };
+  window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+  drawWires();
+}, true);
+flowEl.addEventListener('click', e => {           // path B's end: merge back into A, or its own output
+  const o = e.target.closest('[data-bout]'); if (!o || !canEditBlocks()) return;
+  e.stopPropagation();
+  const dk = o.closest('.flow-row').querySelector('.lab').textContent[0], rt = routing[dk]; if (!rt) return;
+  if (rt.joinOn) blockEdit('Sending path B to its own output', () => pg.moveJoin(+dk - 1, 'end'), cur && cur.live && cur.live.pos);
+  else {
+    const cols = bCols(dk), n = (pg.device.slots || []).filter(p => posLabel(p).startsWith(dk + 'A')).length;
+    blockEdit('Merging path B into path A', () => pg.moveJoin(+dk - 1, Math.max(n + 1, ...cols.map(c => c + 1))), cur && cur.live && cur.live.pos);
+  }
+}, true);
 // Hide / Show: folds the strip to its title, remembered on this computer
 const flowToggle = document.getElementById('flowToggle');
 function setFlowFolded(f) {
@@ -1285,11 +1930,265 @@ function setFlowFolded(f) {
 }
 flowToggle.onclick = () => setFlowFolded(!flowPanel.classList.contains('folded'));
 try { if (localStorage.getItem('morfx-flow-folded')) setFlowFolded(true); } catch (e) {}
+let lastClick = { pos: null, t: 0 }, justDragged = false;
 flowEl.addEventListener('click', e => {
-  const btn = e.target.closest('.fb[data-pos]'); if (!btn || btn.classList.contains('nopad')) return;
-  const b = blocks.find(x => x.pos === +btn.dataset.pos); if (!b || !b.names) return;
-  pickSel.value = b.pos; chooseBlock(b);
+  const btn = e.target.closest('.fb[data-pos]'); if (!btn) return;
+  if (justDragged) { justDragged = false; return; }
+  const pos = +btn.dataset.pos, now = performance.now();
+  if (lastClick.pos === pos && now - lastClick.t < 400 && canEditBlocks()) {   // double-click: turn the block on/off
+    lastClick = { pos: null, t: 0 };
+    const b = blocks.find(x => x.pos === pos);
+    if (b) blockEdit(b.on ? 'Turning off' : 'Turning on', () => pg.blockOn(b.pos, !b.on), cur && cur.live && cur.live.pos);
+    return;
+  }
+  lastClick = { pos, t: now };
+  selPos = pos;
+  const b = blocks.find(x => x.pos === selPos);
+  if (b && b.names) { pickSel.value = b.pos; chooseBlock(b); } else renderFlow();
 });
+
+// ---- drag a block to move it: the others slide aside to show where it lands; on release MORF-X moves the blocks one
+// at a time through an empty slot (the unit's move replaces whatever is in the target, so it never moves onto a block)
+let drag = null;
+function rowEls(pos) {           // the lanes a block can be dragged into: its own path and the other path of the same DSP
+  const dsp = flowEl.querySelector(`.fb[data-pos="${pos}"]`)?.closest('.flow-dsp');
+  return dsp ? [...dsp.querySelectorAll('.flow-row')].map(r => [...r.querySelectorAll('.fb')].map(b => +b.dataset.pos)) : [];
+}
+flowEl.addEventListener('pointerdown', e => {
+  const btn = e.target.closest('.fb[data-pos]'); if (!btn || !canEditBlocks() || editing || e.button !== 0) return;
+  const b = blocks.find(x => x.pos === +btn.dataset.pos); if (!b) return;
+  const rows = rowEls(b.pos), home = rows.findIndex(r => r.includes(b.pos)), free = r => r.some(p => !blocks.find(x => x.pos === p));
+  drag = null;
+  const start = { x: e.clientX, y: e.clientY, b, id: e.pointerId };
+  const move = ev => {
+    if (!drag) {
+      if (Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 6) return;
+      if (!rows.some(free)) { document.getElementById('faMsg').textContent = 'Moving needs an empty slot in the path.'; return end(); }
+      drag = { block: b, row: [].concat(...rows), layout: {}, key: '' };
+      try { flowEl.setPointerCapture(start.id); } catch (e) {}
+    }
+    // which lane and which slot is the pointer over? (another lane only if it has room)
+    let ri = home;
+    rows.forEach((r, i) => { const el = flowEl.querySelector(`.fb[data-pos="${r[0]}"]`).closest('.flow-row').getBoundingClientRect(); if (ev.clientY >= el.top && ev.clientY < el.bottom && (i === home || free(r))) ri = i; });
+    const lane = rows[ri], cells = lane.map(p => flowEl.querySelector(`.fb[data-pos="${p}"]`).getBoundingClientRect());
+    let t = cells.findIndex(r => ev.clientX < r.right); if (t < 0) t = lane.length - 1;   // the slot under the pointer
+    if (drag.key === ri + ':' + t) return;
+    drag.key = ri + ':' + t; drag.to = lane[t];
+    const layout = {};
+    rows.forEach((r, i) => {
+      const order = r.map(p => blocks.find(x => x.pos === p) || null);
+      if (i === home) { const f = r.indexOf(b.pos); if (i === ri) { order.splice(f, 1); order.splice(t, 0, b); } else order[f] = null; }   // own lane: slide; leaving it: a gap
+      else if (i === ri) {                     // the other lane: open a space at t, using its nearest empty slot
+        let hole = order.findIndex((x, j) => j >= t && !x); if (hole < 0) hole = order.map((x, j) => !x ? j : -1).filter(j => j >= 0).pop();
+        order.splice(hole, 1); order.splice(t, 0, b);
+      }
+      r.forEach((p, j) => layout[p] = order[j]);
+    });
+    drag.layout = layout; drag.moved = drag.to !== b.pos || ri !== home;
+    renderFlow();
+  };
+  const end = () => {
+    flowEl.removeEventListener('pointermove', move); flowEl.removeEventListener('pointerup', up); flowEl.removeEventListener('pointercancel', end);
+    const d = drag; drag = null;
+    if (!d) return;
+    justDragged = true; setTimeout(() => justDragged = false, 50);
+    if (!d.moved || !Object.keys(d.layout).length) { renderFlow(); return; }
+    moveBlocks(d);
+  };
+  const up = () => end();
+  flowEl.addEventListener('pointermove', move); flowEl.addEventListener('pointerup', up); flowEl.addEventListener('pointercancel', end);
+});
+// Turn the current layout into the dragged one with moves into empty slots only (a hole-based permutation).
+function moveBlocks(d) {
+  const want = {};                                  // block's current position -> its new position
+  d.row.forEach(p => { const bl = d.layout[p]; if (bl) want[bl.pos] = p; });
+  const keep = cur && cur.live ? want[cur.live.pos] || cur.live.pos : undefined;
+  selPos = want[d.block.pos];
+  blockEdit('Moving', async () => {
+    const at = {}; d.row.forEach(p => { const bl = blocks.find(x => x.pos === p); at[p] = bl ? bl.pos : null; });   // slot -> block id
+    const where = id => +Object.keys(at).find(p => at[p] === id);
+    for (let guard = 0; guard < 40; guard++) {
+      const pending = Object.keys(want).map(Number).filter(id => where(id) !== want[id]);
+      if (!pending.length) return;
+      const ready = pending.find(id => at[want[id]] === null);          // its new slot is free: move it there
+      if (ready !== undefined) { const from = where(ready); await pg.moveBlock(from, want[ready]); at[want[ready]] = ready; at[from] = null; continue; }
+      const hole = d.row.find(p => at[p] === null && !Object.values(want).includes(p)) ?? d.row.find(p => at[p] === null);
+      const id = pending[0], from = where(id);                          // a cycle: park one block in a free slot
+      if (hole === undefined) throw new Error('no free slot to move through');
+      await pg.moveBlock(from, hole); at[hole] = id; at[from] = null;
+    }
+    throw new Error('the move did not finish');
+  }, keep);
+}
+
+// ---- block colours: Line 6's own category colours (the editors' catalogue); FX loops pink as on the units' LED rings
+function blockColour(model) {
+  const fam = catalog && (isHelix() ? catalog.helix : catalog.podgo);
+  for (const c of (fam && fam.cats) || []) for (const sub of c.subs) if (sub.models.some(m => m[0] === model)) {
+    if (/send|return|loop/i.test(c.name) && !/looper/i.test(c.name)) return '#e0389a';
+    const hex = String(c.color || '').replace(/^0x/i, '#');
+    return /^#[0-9a-f]{6}$/i.test(hex) ? hex : null;
+  }
+  return null;
+}
+function inkOn(hex) {   // black or white text, whichever reads better on this colour
+  const n = parseInt(hex.slice(1), 16), [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255].map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.32 ? '#111' : '#fff';
+}
+
+// ---- editing the chain: on/off, change model, move, remove, add (POD Go; the editors' own single-block commands) ----
+let selPos = null, dspNow = null, editing = false;
+// POD Go: fixed blocks (wah, amp, cab, volume, FX loop, fixed EQ) can only change model; the effect categories go in
+// the free blocks. HX Effects: every block is free; it runs effects only (no amps, cabs, IRs).
+const FIXED = () => isHelix() ? [] : [10, 11, 12, 13, 14, 15];
+const FLEX = () => isHelix() ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 15, 16] : [1, 2, 3, 4, 5, 6, 7, 8, 9];
+// Chain editing per unit: tested on the POD Go and the HX Effects (2026-12-02). Others when tried on a unit.
+const canEditBlocks = () => !!(pg && pg.device && catalog && fam() && /^(POD Go|HX Effects)$/.test(pg.device.name));
+const canAddBlocks = () => canEditBlocks();   // HX: a model change into an empty slot creates the block (tested 2026-12-02)
+const fam = () => catalog && (isHelix() ? catalog.helix : catalog.podgo);
+function catEntry(model) {                         // [category id, [number, name, load, symbol]] for a model number
+  for (const c of (fam() && fam().cats) || []) for (const sub of c.subs) for (const m of sub.models) if (m[0] === model) return [c.id, m];
+  return [null, null];
+}
+async function refreshDsp() {
+  const el = document.getElementById('dspMeter');
+  if (!canEditBlocks()) { el.hidden = true; dspNow = null; return; }
+  try { const d = await q(() => pg.dspLoad()); dspNow = d ? d[0] : null; } catch (e) { dspNow = null; }
+  if (dspNow === null) { el.hidden = true; return; }
+  el.hidden = false;
+  // green up to 50%, through amber, red from 80% (near 100% the unit refuses more blocks)
+  const t = Math.max(0, Math.min(1, (dspNow - 50) / 30));
+  el.style.setProperty('--dspc', `hsl(${Math.round(140 - 140 * t)} 70% 55%)`);
+  const bar = el.querySelector('i'), N = 25;          // 25 segments of 4%, each in the colour of its level, rising
+  if (bar.children.length !== N) bar.innerHTML = Array.from({ length: N }, (_, k) => {
+    const lv = (k + 1) * 100 / N, h = Math.round(140 - 140 * Math.max(0, Math.min(1, (lv - 50) / 30)));
+    return `<b style="--seg:hsl(${h} 75% 55%);height:${40 + 60 * k / (N - 1)}%"></b>`;
+  }).join('');
+  [...bar.children].forEach((b, k) => b.classList.toggle('on', dspNow >= k * 100 / N + 0.5));
+  el.querySelector('span').textContent = `DSP ${dspNow.toFixed(1)}%`;
+  const nam = namCheck();                          // the read-only NAM check: settle the switch when the figure says
+  if (nam !== null && (nam !== namFw() || namHow() !== 'detected')) {
+    const changed = nam !== namFw(); setNamFw(nam, 'detected'); showFw();
+    if (changed) scan(cur && cur.live && cur.live.pos);
+  }
+}
+function emptySlotToward(pos, dir) {               // the nearest empty position left (-1) or right (+1) of pos, same path
+  const lane = p => isHelix() ? posLabel(p).slice(0, 2) : '', slots = (pg.device.slots || [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]).filter(p => lane(p) === lane(pos));
+  const order = dir < 0 ? slots.filter(p => p < pos).reverse() : slots.filter(p => p > pos);
+  return order.find(p => !blocks.find(b => b.pos === p));
+}
+function otherPathSlot(pos) {                     // HX: the first empty slot in the other path of the same DSP
+  const lab = posLabel(pos), want = lab[0] + (lab[1] === 'A' ? 'B' : 'A');
+  return (pg.device.slots || []).find(p => posLabel(p).slice(0, 2) === want && !blocks.find(b => b.pos === p));
+}
+function renderActions() {
+  const bar = document.getElementById('flowActions');
+  if (!canEditBlocks() || selPos === null) { bar.hidden = true; return; }
+  const b = blocks.find(x => x.pos === selPos), [cat] = b ? catEntry(b.model) : [null];
+  const flex = b && FLEX().includes(cat);
+  document.getElementById('faWhat').textContent = b ? `${posLabel(selPos)} · ${shortName(b.label)}` : `${posLabel(selPos)} · empty slot`;
+  const show = (id, on) => document.getElementById(id).hidden = !on;
+  show('faOn', !!b); document.getElementById('faOn').textContent = b && b.on ? 'Turn off' : 'Turn on';
+  show('faModel', !!b && cat !== null); show('faRemove', !!b && flex); show('faAdd', !b && canAddBlocks());
+  show('faLeft', !!b && emptySlotToward(selPos, -1) !== undefined); show('faRight', !!b && emptySlotToward(selPos, 1) !== undefined);
+  bar.querySelectorAll('button').forEach(x => x.disabled = editing);
+  const other = b && isHelix() ? otherPathSlot(b.pos) : undefined;
+  show('faPath', other !== undefined); if (other !== undefined) document.getElementById('faPath').textContent = `To path ${posLabel(other)[1]}`;
+  bar.hidden = false;
+}
+async function blockEdit(what, fn, keep) {        // run one edit, then read the chain again
+  if (editing) return;
+  editing = true; renderActions();
+  const msg = document.getElementById('faMsg'); msg.textContent = what + '…';
+  try {
+    await q(fn);
+    await new Promise(r => setTimeout(r, 400));
+    await scan(keep);
+    await refreshDsp();
+    msg.textContent = what + ': done. Press Save to keep it.';
+  } catch (e) { msg.textContent = `${what}: the unit said no (${e.message}). Nothing changed.`; }
+  editing = false; renderFlow();
+}
+document.getElementById('faOn').onclick = () => {
+  const b = blocks.find(x => x.pos === selPos); if (!b) return;
+  blockEdit(b.on ? 'Turning off' : 'Turning on', () => pg.blockOn(b.pos, !b.on), cur && cur.live && cur.live.pos);
+};
+document.getElementById('faRemove').onclick = async () => {
+  const b = blocks.find(x => x.pos === selPos); if (!b) return;
+  if (!await ask(`Remove ${shortName(b.label)} from the preset?\n\nIt's only gone for good if you then press Save; reloading the preset brings it back.`, 'Remove', 'Cancel')) return;
+  blockEdit('Removing', () => pg.removeBlock(b.pos));
+};
+const moveTo = dir => {
+  const b = blocks.find(x => x.pos === selPos); if (!b) return;
+  const to = emptySlotToward(b.pos, dir); if (to === undefined) return;
+  const keep = cur && cur.live && cur.live.pos === b.pos ? to : cur && cur.live && cur.live.pos;
+  selPos = to; blockEdit('Moving', () => pg.moveBlock(b.pos, to), keep);
+};
+document.getElementById('faLeft').onclick = () => moveTo(-1);
+document.getElementById('faPath').onclick = () => {
+  const b = blocks.find(x => x.pos === selPos); if (!b) return;
+  const to = otherPathSlot(b.pos); if (to === undefined) return;
+  const keep = cur && cur.live && cur.live.pos === b.pos ? to : cur && cur.live && cur.live.pos;
+  selPos = to; blockEdit('Moving', () => pg.moveBlock(b.pos, to), keep);
+};
+document.getElementById('faRight').onclick = () => moveTo(1);
+document.getElementById('faModel').onclick = () => {
+  const b = blocks.find(x => x.pos === selPos); if (!b) return;
+  const [cat, m] = catEntry(b.model);
+  openPicker({ title: `Change ${shortName(b.label)} to…`, cats: FIXED().includes(cat) ? [cat] : FLEX(), start: cat, freed: m ? m[2] || 0 : 0,
+    pick: n => blockEdit('Changing model', () => pg.setModel(b.pos, n), cur && cur.live && cur.live.pos === b.pos ? b.pos : cur && cur.live && cur.live.pos) });
+};
+document.getElementById('faAdd').onclick = () => {
+  const pos = selPos;
+  // a model change into an empty slot makes the unit build the block itself, with its defaults (POD Go and HX
+  // Effects, tested 2026-12-02), so no existing block is needed to start from
+  openPicker({ title: `Add a block at ${posLabel(pos)}`, cats: FLEX(), start: FLEX()[0], freed: 0,
+    pick: n => blockEdit('Adding', async () => {
+      if (!isHelix() || posLabel(pos)[1] !== 'B') { await pg.setModel(pos, n); return; }
+      {
+        // straight into path B the unit leaves the split and join off (the block gets no signal): build it in a free
+        // path A slot and move it across, which wires path B in (tested 2026-12-02)
+        const via = otherPathSlot(pos); if (via === undefined) throw new Error('path A needs one free slot to add into path B');
+        await pg.setModel(via, n); await pg.moveBlock(via, pos);
+      } }, cur && cur.live && cur.live.pos) });
+};
+// the model picker: categories allowed in that slot, a search, and each model's DSP; models that won't fit are greyed out
+const mdDlg = document.getElementById('modelDlg');
+let mdOpts = null, mdCat = null;
+function openPicker(o) {
+  mdOpts = o; mdCat = o.start && o.cats.includes(o.start) ? o.start : o.cats[0];
+  document.getElementById('mdTitle').textContent = o.title;
+  document.getElementById('mdSearch').value = '';
+  const cats = fam().cats.filter(c => o.cats.includes(c.id));
+  document.getElementById('mdCats').innerHTML = cats.length > 1 ? cats.map(c => `<button type="button" class="ghost" data-cat="${c.id}">${escapeHtml(c.name)}</button>`).join('') : '';
+  renderPicker(); mdDlg.showModal(); document.getElementById('mdSearch').focus();
+}
+function renderPicker() {
+  const q2 = document.getElementById('mdSearch').value.trim().toLowerCase();
+  document.querySelectorAll('#mdCats button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.cat === mdCat && !q2 ? 'true' : 'false'));
+  const cats = fam().cats.filter(c => mdOpts.cats.includes(c.id) && (q2 || c.id === mdCat));
+  const room = dspNow === null ? null : 100 - dspNow + mdOpts.freed;
+  let html = '';
+  cats.forEach(c => c.subs.forEach(sub => {
+    const ms = sub.models.filter(m => m[1] && (!q2 || m[1].toLowerCase().includes(q2) || (namFw() === true && m[0] === namHost() && 'nam a2 lite'.includes(q2))));
+    if (!ms.length) return;
+    if (c.subs.length > 1 || q2) html += `<div class="md-sub">${escapeHtml(q2 ? c.name + ' · ' + sub.name : sub.name)}</div>`;
+    html += ms.map(m => {
+      const fits = room === null || m[2] === null || m[2] <= room + 1e-6;
+      const nm = namFw() === true && m[0] === namHost() ? 'NAM A2 Lite' : m[1];
+      return `<button type="button" class="ghost" data-n="${m[0]}"${fits ? '' : ' disabled title="Not enough DSP left for this model"'}>${escapeHtml(nm)}<small>DSP ${m[2] !== null ? m[2] + '%' : '?'}${fits ? '' : ' · won\'t fit'}</small></button>`;
+    }).join('');
+  }));
+  document.getElementById('mdList').innerHTML = html || '<p class="status">No models match.</p>';
+  document.getElementById('mdDsp').textContent = room === null ? '' : `DSP free for this block: ${room.toFixed(1)}%`;
+}
+document.getElementById('mdCats').addEventListener('click', e => { const b = e.target.closest('[data-cat]'); if (!b) return; mdCat = +b.dataset.cat; document.getElementById('mdSearch').value = ''; renderPicker(); });
+document.getElementById('mdSearch').oninput = renderPicker;
+document.getElementById('mdList').addEventListener('click', e => {
+  const b = e.target.closest('[data-n]'); if (!b || b.disabled) return;
+  mdDlg.close(); mdOpts.pick(+b.dataset.n);
+});
+document.getElementById('mdCancel').onclick = () => mdDlg.close();
 function scan(keepPos) { return q(() => scanNow(keepPos)); }
 async function scanNow(keepPos) {
   if (!pg) return;
@@ -1303,10 +2202,16 @@ async function scanNow(keepPos) {
     info.symbol = d.symbol; info.names = d.names;
     info.label = set ? labelOf(d.symbol) : d.symbol ? (bySym(modelNames, d.symbol) || prettySymbol(d.symbol)) : `model ${info.model}`;
     info.amp = d.symbol ? /^HD2_(Amp|Preamp)/.test(d.symbol) : info.category === 17;
+    if (isNam(info)) info.label = 'NAM A2 Lite';
     blocks.push(info);
   }
-  namSeen = !isHelix() && blocks.some(b => b.model === NAM_MODEL);
-  showFw(); renderFlow();
+  namSeen = namHost() !== null && blocks.some(b => b.model === namHost());
+  routing = {};
+  if (isHelix() && pg.routing) {
+    const g = pg.device.grid || 20, dsps = [...new Set((pg.device.slots || []).map(p => Math.floor(p / g)))];
+    for (const d of dsps) { try { routing[d + 1] = await pg.routing(d); } catch (e) { routing[d + 1] = null; } }
+  }
+  showFw(); renderFlow(); refreshDsp();
   document.getElementById('pickLabel').textContent = 'Block';
   pickSel.innerHTML = blocks.map(b => `<option value="${b.pos}"${b.names ? '' : ' disabled'}>${blockText(b)}</option>`).join('');
   const fx = b => b.names && b.on && b.symbol && setFor(b.symbol) && !/VolPan|HD2_Gain|Looper/.test(b.symbol);   // no amp (HX Effects): an effect that's on
@@ -1321,19 +2226,21 @@ async function scanNow(keepPos) {
   chooseBlock(pick);
 }
 function chooseBlock(b) {
-  const index = {};
-  b.names.forEach((n, k) => index[n] = k);
-  const live = { pos: b.pos, model: b.model, index, names: b.names, types: b.types, values: b.values.slice(), original: b.values.slice(), label: b.label };
+  const index = {}, nam = isNam(b);
+  const names = nam ? NAM_KNOBS[isHelix() ? 'helix' : 'podgo'].slice(0, b.values.length).map(e => e ? e[0] : null) : b.names;
+  names.forEach((n, k) => { if (n) index[n] = k; });
+  const live = { pos: b.pos, model: b.model, index, names, types: b.types, values: b.values.slice(), original: b.values.slice(), label: b.label };
   let id = b.symbol, label = b.label;
-  if (b.model === NAM_MODEL && !isHelix()) {                 // on the NAM firmware this slot is NAM A2 Lite, not Elektrik
-    id = NAM_ID; label = 'NAM A2 Lite (or Elektrik)'; live.nam = true;
+  if (nam) {                                        // NAM A2 Lite: its own knobs, no pad
+    id = NAM_ID; label = 'NAM A2 Lite';
+    live.nam = Object.fromEntries(NAM_KNOBS[isHelix() ? 'helix' : 'podgo'].filter(Boolean));
   }
   else if (!id) { id = GENERIC_ID; label = 'Default tones'; }            // no model list: an amp, the usual knobs
 
   useSet(id, label, live);
+  if (live.nam) loadIrs().then(namTitle);
   connEl.innerHTML = `<b>Connected</b> · ${escapeHtml(pg.device ? pg.device.name : 'POD Go')} · ${escapeHtml(label)} in slot ${posLabel(b.pos)}` +
-    (live.nam ? " · with NAM firmware the knobs are NAM's (Master is the capture and stays put)" : '') +
-    (b.symbol ? '' : ' · <b>knob order assumed</b>') + ' · move the pad to take over the block.';
+    (b.symbol ? '' : ' · <b>knob order assumed</b>') + (live.nam ? ' · turn its knobs to edit it (Model = the IR slot holding the capture).' : ' · move the pad to take over the block.');
   document.getElementById('restore').hidden = false; document.getElementById('grab').hidden = false;
 }
 
@@ -1352,7 +2259,7 @@ function afterDisconnect() {
   document.getElementById('refresh').hidden = true;
   plField.hidden = true;
   document.getElementById('unitPic').hidden = true;
-  fw = null; namSeen = false; document.getElementById('unitFw').hidden = true;
+  fw = null; namSeen = false; irs = null; document.getElementById('unitFw').hidden = true; document.getElementById('warnBar').hidden = true;
   document.getElementById('restore').hidden = true; document.getElementById('grab').hidden = true;
   fillPicker(cur && cur.id);
 }
@@ -1376,6 +2283,7 @@ document.getElementById('connect').onclick = async () => {
       document.getElementById('unitPic').hidden = false;
     }
     try { fw = await pg.firmware(); } catch (e) { fw = null; console.debug('firmware read', e); }
+    warnUntested();
     await scan();
     await plInit();
   } catch (e) {
@@ -1452,7 +2360,7 @@ document.getElementById('save').onclick = async () => {
   if (!pg) return;
   let c;
   try { c = await q(() => pg.current()); } catch (e) { lost(e); return; }
-  if (!confirm(`Save preset ${slotName(plLocal(c.setlist, c.preset))} "${c.name}" on your device as it sounds now?\n\nThis replaces the saved version of that preset.`)) return;
+  if (!await ask(`Save preset ${slotName(plLocal(c.setlist, c.preset))} "${c.name}" on your device as it sounds now?\n\nThis replaces the saved version of that preset.`, 'Save', 'Cancel')) return;
   armed = false;
   await q(async () => {
     busy = true;
@@ -1556,7 +2464,7 @@ async function follow(c) {
   following = true;
   try {
     if (!c) c = await q(() => pg.current());
-    plUnit = { setlist: c.setlist, preset: c.preset };
+    plUnit = { setlist: c.setlist, preset: c.preset }; selPos = null;
     await scan();                                  // a new preset: start on its amp (or the first block with tones)
     await plShowCurrent(c);
   } catch (e) { lost(e); }
@@ -1614,7 +2522,7 @@ plPreset.onchange = async () => {
   let c; try { c = await q(() => pg.current()); } catch (e) { lost(e); return; }
   const setlist = !plSetlist.hidden ? +plSetlist.value : c.setlist;
   if (setlist === c.setlist && preset === plLocal(c.setlist, c.preset)) return;
-  if (c.edited && !confirm(`"${c.name}" (${slotName(plLocal(c.setlist, c.preset))}) has unsaved changes on the unit.\n\nLoad ${slotName(preset)} anyway? The changes will be lost.`)) {
+  if (c.edited && !await ask(`"${c.name}" (${slotName(plLocal(c.setlist, c.preset))}) has unsaved changes on the unit.\n\nLoad ${slotName(preset)} anyway? The changes will be lost.`, 'Load anyway', 'Cancel')) {
     if (!plSetlist.hidden) plSetlist.value = c.setlist;
     await plFill(c.setlist, plLocal(c.setlist, c.preset)); return;
   }
@@ -1654,6 +2562,7 @@ function onNote(m) {
     await loadDefaults();
     imported = (await store.get('imported')) || {};
     mine = (await store.get('mine')) || {};
+    faves = (await store.get('faves')) || {};
     mineFile = (await store.get('mineFile')) || null;
     const ms = (await store.get('mineSaved')) || {};
     mineFileName = ms.name || ''; mineSavedAt = ms.at || '';

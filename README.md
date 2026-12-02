@@ -29,6 +29,13 @@ Close POD Go Edit or HX Edit first: only one program can talk to the unit at a t
 - Pick a setlist and preset from the app; **Save** to the loaded preset or **Save as** into any setlist and slot.
 - Nothing is saved until you press Save: until then, reloading the preset on the unit puts everything back.
 - Edit the five tones per model, rename them, and keep them in your own file.
+- Turn any knob yourself, with real ranges and units; see the signal flow, path by path, with Line 6's colours and
+  where the signal goes.
+- Edit the chain on a POD Go or HX Effects: change models (with a DSP check), add, remove and drag blocks, turn them
+  on and off; on the HX Effects also path B, the split and the merge. A spectrum-style DSP meter shows the load.
+- NAM A2 Lite (ToneShift NAM firmware) as its own block, with a capture picker by name.
+- Favourites per model (import/export), Settings (glide, edge padding), Feedback, and Versions to go back to any
+  release (desktop app).
 
 ## The apps
 

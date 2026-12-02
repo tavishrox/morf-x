@@ -59,10 +59,33 @@ async function updateCheck() {
   }
 }
 
+// Every published release (newest first), with the download for this computer, so the user can pick another version
+// (go back to an earlier one, or skip ahead). Drafts are left out. Reads only.
+const ALL_RELEASES = 'https://api.github.com/repos/tavishrox/morf-x/releases?per_page=50';
+const THIS_COMPUTER = { 'darwin-arm64': 'Mac-Apple-Silicon', 'darwin-x64': 'Mac-Intel', 'win32-x64': 'Windows-64-bit',
+  'linux-x64': 'Linux-64-bit-Intel-AMD', 'linux-arm64': 'Linux-ARM-64-bit' }[process.platform + '-' + process.arch] || '';
+async function releaseList() {
+  const current = app.getVersion(), json = o => new Response(JSON.stringify(o), { headers: { 'content-type': 'application/json' } });
+  try {
+    const r = await net.fetch(ALL_RELEASES, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'MORF-X/' + current } });
+    if (!r.ok) throw new Error('GitHub said ' + r.status);
+    const list = (await r.json()).filter(x => !x.draft).map(x => {
+      const asset = (x.assets || []).find(a => THIS_COMPUTER && a.name.includes(THIS_COMPUTER));
+      return { version: String(x.tag_name || '').replace(/^v/, ''), name: x.name || x.tag_name, date: x.published_at,
+               prerelease: !!x.prerelease, notes: String(x.body || '').slice(0, 1200), page: x.html_url,
+               download: asset ? asset.browser_download_url : null, file: asset ? asset.name : null };
+    });
+    return json({ current, computer: THIS_COMPUTER, releases: list });
+  } catch (e) {
+    return json({ current, computer: THIS_COMPUTER, error: String(e.message || e) });
+  }
+}
+
 app.whenReady().then(() => {
   protocol.handle('app', req => {
     const rel = decodeURIComponent(new URL(req.url).pathname).replace(/^\/+/, '');
     if (rel === '__update') return updateCheck();   // the page asks: is there a newer MORF-X?
+    if (rel === '__releases') return releaseList(); // ...and: which versions are there? (Settings > Versions)
     const file = path.normalize(path.join(WEB, rel));
     if (!file.startsWith(WEB)) return new Response('not found', { status: 404 });
     return net.fetch(pathToFileURL(file).toString());

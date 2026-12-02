@@ -473,6 +473,69 @@
              values: raw.map(function (v) { return v instanceof F32 ? v.v : v; }),
              types: raw.map(function (v) { return v instanceof F32 ? "float" : typeof v === "boolean" ? "bool" : typeof v === "number" ? "int" : "other"; }) };
   };
+  // ---- block editing: the editors' own single-block commands (POD Go Edit / HX Edit, found 2026-12-02, tested on a
+  // POD Go: notes/MORF-X-PHASE2-COMMANDS.md). Edit buffer only; nothing is saved until Save.
+  PodGo.prototype.blockRaw = async function (pos) {          // the block as the unit describes it: {0x13 kind, 0x14 {...}}
+    var r = await this.ed.request(CMD.OBJECT_INFO, new Map([[0x62, pos]]), 5000);
+    return r instanceof Map && r.get(24) instanceof Map ? r.get(24) : null;
+  };
+  // Helix family: a DSP's split and join (merge). split/join are the column each sits before (1-based; past the
+  // last column = the end); splitOn/joinOn = path B is wired in; outA/outB = each path's output (join off: B has its own). Read from the HX Effects 2026-12-02 (split at grid
+  // position bStart-1, join at the DSP's last position); null if this unit's grid differs.
+  PodGo.prototype.routing = async function (dsp) {
+    var dev = this.device || {}, g = dev.grid || 20, b = dev.bStart || 11, base = dsp * g, ed = this.ed;
+    var read = async function (p) { var r = await ed.request(CMD.OBJECT_INFO, new Map([[0x62, p]]), 5000, true); return r instanceof Map && r.get(24) instanceof Map ? r.get(24) : null; };
+    var s = await read(base + b - 1), j = await read(base + g - 1);
+    if (!s || s.get(19) !== 2 || !j || j.get(19) !== 3) return null;
+    var sm = s.get(20), jm = j.get(20), sp = sm && sm.get(15), jp = jm && jm.get(17);
+    if (!(sp instanceof Map) || !(jp instanceof Map)) return null;
+    var outA = await read(base + b - 2), ob = jm.get(16), ib = sm.get(14), oa = outA && outA.get(19) === 1 ? outA.get(20) : null;
+    return { split: sp.get(13), join: jp.get(13), splitOn: !!sm.get(18), joinOn: !!jm.get(18),
+             outA: oa instanceof Map ? oa.get(6) : null, outB: ob instanceof Map ? ob.get(6) : null, inB: ib instanceof Map ? ib.get(5) : null };
+  };
+  // Move a DSP's split / join (HX Edit's moveSplit_HC 0x2e / moveJoin_HC 0x2f, {0x62 position}): col = the 1-based
+  // column it goes before (columns+1 = after the last block); "end" parks it: for the join that unwires path B, which
+  // then goes to its own output. Tested on the HX Effects 2026-12-02 (the unit ignores a split past path B's first block).
+  PodGo.prototype.moveSplit = function (dsp, col) {
+    var dev = this.device || {}, g = dev.grid || 20, b = dev.bStart || 11;
+    return this.ed.request(0x2e, new Map([[0x62, dsp * g + (col === "end" ? b - 1 : col)]]), 8000);
+  };
+  PodGo.prototype.moveJoin = function (dsp, col) {
+    var dev = this.device || {}, g = dev.grid || 20;
+    return this.ed.request(0x2f, new Map([[0x62, dsp * g + (col === "end" ? g - 1 : col)]]), 8000);
+  };
+  // The unit's User IR slots (librarian command 0x0d, as HX Edit's updateIRCache): [{slot 1-based, name}].
+  // NAM captures live in these slots. Read only.
+  PodGo.prototype.irList = async function () {
+    var r = await this.lib.request(0x0d, new Map(), 8000), out = [];
+    (Array.isArray(r) ? r : []).forEach(function (e) {
+      if (!(e instanceof Map)) return;
+      var n = e.get(0x6d); out.push({ slot: e.get(0x70) + 1, name: n instanceof Uint8Array ? text(n) : String(n == null ? "" : n) });
+    });
+    return out;
+  };
+  PodGo.prototype.blockOn = function (pos, on) {             // 0x29 {pos, 0x3b on}
+    return this.ed.request(0x29, new Map([[0x62, pos], [0x3b, !!on]]), 5000);
+  };
+  PodGo.prototype.setModel = async function (pos, model) {  // 0x28 {pos, 0x64 {0x17, 0x19 model, 0x1a cab}}
+    var raw = await this.blockRaw(pos), cur = raw && raw.get(20) && raw.get(20).get(24);
+    var m = cur instanceof Map ? new Map(cur) : new Map([[0x17, false], [0x1a, -1]]);
+    m.set(0x19, model);
+    return this.ed.request(0x28, new Map([[0x62, pos], [0x64, m]]), 8000);
+  };
+  PodGo.prototype.moveBlock = function (from, to) {          // 0x2b {0x4b from, 0x4c to}: only into an empty position
+    return this.ed.request(0x2b, new Map([[0x4b, from], [0x4c, to]]), 8000);
+  };
+  PodGo.prototype.removeBlock = function (pos) {             // 0x1c {pos}
+    return this.ed.request(0x1c, new Map([[0x62, pos]]), 8000);
+  };
+  PodGo.prototype.addBlock = function (pos, raw) {           // 0x27 {pos, 0x63 {0x13 kind, 0x14 block}}
+    return this.ed.request(0x27, new Map([[0x62, pos], [0x63, raw]]), 8000);
+  };
+  PodGo.prototype.dspLoad = async function () {              // percent per DSP, from 0x17's key 0x53 (x100)
+    var r = await this.ed.request(CMD.CURRENT), d = r instanceof Map ? r.get(0x53) : null;
+    return Array.isArray(d) ? d.map(function (x) { return x / 100; }) : null;
+  };
   // value: a number goes as float32 (knobs, dB, Hz), unless asInt (selectors: an integer); a boolean as a boolean
   PodGo.prototype.setParam = function (pos, index, value, asInt) {
     var v = typeof value === "boolean" ? value : asInt ? Math.round(value) : new F32(value);
