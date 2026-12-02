@@ -348,6 +348,7 @@ kbd { font: 12px var(--mono); border: 1px solid var(--rule); border-bottom-width
       <button type="button" class="ghost small" id="faRight" title="Move into the nearest empty slot to the right">Move ▶</button>
       <button type="button" class="ghost small" id="faRemove">Remove</button>
       <button type="button" class="ghost small" id="faAdd">Add block…</button>
+      <button type="button" class="ghost small" id="faPath" hidden>To path B</button>
       <span class="status" id="faMsg"></span>
     </div>
   </section>
@@ -1299,7 +1300,7 @@ function renderFlow() {
     });
     Object.keys(byKey).sort().forEach(k => {
       const pos = byKey[k];
-      if (k.endsWith('B') && !pos.some(p => blocks.find(x => x.pos === p))) return;   // path B: only when it has blocks
+      if (k.endsWith('B') && !canEditBlocks() && !pos.some(p => blocks.find(x => x.pos === p))) return;   // path B: always when you can edit, else only when it has blocks
       rows.push({ lab: k, pos });
     });
   }
@@ -1308,7 +1309,7 @@ function renderFlow() {
   const dsps = [...new Set(rows.map(r => r.lab.slice(0, 1)))];
   flowEl.innerHTML = dsps.map(dk => '<div class="flow-dsp">' + rows.filter(r => r.lab.slice(0, 1) === dk).map(r => `<div class="flow-row" style="--n:${r.pos.length}"><span class="lab">${r.lab}</span>` +
     r.pos.map(p => {
-      const bl = drag ? drag.layout[p] : blocks.find(x => x.pos === p);
+      const bl = drag && p in drag.layout ? drag.layout[p] : blocks.find(x => x.pos === p);
       if (!bl) return `<button type="button" class="fb empty${p === selPos && !drag ? ' sel' : ''}" data-pos="${p}" title="${posLabel(p)}: empty${canAddBlocks() ? ' (click to add a block)' : ''}">·</button>`;
       const cls = ['fb', bl.on ? '' : 'off', bl.names ? '' : 'nopad', (drag ? bl === drag.block : p === selPos) ? 'sel' : '', drag && bl === drag.block ? 'dragging' : ''].join(' ');
       const col = blockColour(bl.model), sty = col ? ` style="--bc:${col};--bi:${inkOn(col)}"` : '';
@@ -1353,37 +1354,49 @@ flowEl.addEventListener('click', e => {
 // ---- drag a block to move it: the others slide aside to show where it lands; on release MORF-X moves the blocks one
 // at a time through an empty slot (the unit's move replaces whatever is in the target, so it never moves onto a block)
 let drag = null;
-function rowOf(pos) { const r = [...flowEl.querySelectorAll('.flow-row')].find(r => r.querySelector(`.fb[data-pos="${pos}"]`)); return r ? [...r.querySelectorAll('.fb')].map(b => +b.dataset.pos) : []; }
+function rowEls(pos) {           // the lanes a block can be dragged into: its own path and the other path of the same DSP
+  const dsp = flowEl.querySelector(`.fb[data-pos="${pos}"]`)?.closest('.flow-dsp');
+  return dsp ? [...dsp.querySelectorAll('.flow-row')].map(r => [...r.querySelectorAll('.fb')].map(b => +b.dataset.pos)) : [];
+}
 flowEl.addEventListener('pointerdown', e => {
   const btn = e.target.closest('.fb[data-pos]'); if (!btn || !canEditBlocks() || editing || e.button !== 0) return;
   const b = blocks.find(x => x.pos === +btn.dataset.pos); if (!b) return;
-  const row = rowOf(b.pos);
+  const rows = rowEls(b.pos), home = rows.findIndex(r => r.includes(b.pos)), free = r => r.some(p => !blocks.find(x => x.pos === p));
   drag = null;
-  const start = { x: e.clientX, b, row, id: e.pointerId };
+  const start = { x: e.clientX, y: e.clientY, b, id: e.pointerId };
   const move = ev => {
     if (!drag) {
-      if (Math.abs(ev.clientX - start.x) < 6) return;
-      if (!row.some(p => !blocks.find(x => x.pos === p))) { document.getElementById('faMsg').textContent = 'Moving needs an empty slot in the path.'; return end(); }
-      drag = { block: b, from: row.indexOf(b.pos), to: row.indexOf(b.pos), row, layout: {} };
-      flowEl.setPointerCapture(start.id);
+      if (Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 6) return;
+      if (!rows.some(free)) { document.getElementById('faMsg').textContent = 'Moving needs an empty slot in the path.'; return end(); }
+      drag = { block: b, row: [].concat(...rows), layout: {}, key: '' };
+      try { flowEl.setPointerCapture(start.id); } catch (e) {}
     }
-    // which slot is the pointer over?
-    const cells = row.map(p => flowEl.querySelector(`.fb[data-pos="${p}"]`).getBoundingClientRect());
-    let t = cells.findIndex(r => ev.clientX < r.right); if (t < 0) t = row.length - 1;   // the slot under the pointer
-    if (t !== drag.to || !Object.keys(drag.layout).length) {
-      drag.to = t;
-      const order = row.map(p => blocks.find(x => x.pos === p) || null);
-      order.splice(drag.from, 1); order.splice(t, 0, b);
-      drag.layout = Object.fromEntries(row.map((p, i) => [p, order[i]]));
-      renderFlow();
-    }
+    // which lane and which slot is the pointer over? (another lane only if it has room)
+    let ri = home;
+    rows.forEach((r, i) => { const el = flowEl.querySelector(`.fb[data-pos="${r[0]}"]`).closest('.flow-row').getBoundingClientRect(); if (ev.clientY >= el.top && ev.clientY < el.bottom && (i === home || free(r))) ri = i; });
+    const lane = rows[ri], cells = lane.map(p => flowEl.querySelector(`.fb[data-pos="${p}"]`).getBoundingClientRect());
+    let t = cells.findIndex(r => ev.clientX < r.right); if (t < 0) t = lane.length - 1;   // the slot under the pointer
+    if (drag.key === ri + ':' + t) return;
+    drag.key = ri + ':' + t; drag.to = lane[t];
+    const layout = {};
+    rows.forEach((r, i) => {
+      const order = r.map(p => blocks.find(x => x.pos === p) || null);
+      if (i === home) { const f = r.indexOf(b.pos); if (i === ri) { order.splice(f, 1); order.splice(t, 0, b); } else order[f] = null; }   // own lane: slide; leaving it: a gap
+      else if (i === ri) {                     // the other lane: open a space at t, using its nearest empty slot
+        let hole = order.findIndex((x, j) => j >= t && !x); if (hole < 0) hole = order.map((x, j) => !x ? j : -1).filter(j => j >= 0).pop();
+        order.splice(hole, 1); order.splice(t, 0, b);
+      }
+      r.forEach((p, j) => layout[p] = order[j]);
+    });
+    drag.layout = layout; drag.moved = drag.to !== b.pos || ri !== home;
+    renderFlow();
   };
   const end = () => {
     flowEl.removeEventListener('pointermove', move); flowEl.removeEventListener('pointerup', up); flowEl.removeEventListener('pointercancel', end);
     const d = drag; drag = null;
     if (!d) return;
     justDragged = true; setTimeout(() => justDragged = false, 50);
-    if (d.to === d.from) { renderFlow(); return; }
+    if (!d.moved || !Object.keys(d.layout).length) { renderFlow(); return; }
     moveBlocks(d);
   };
   const up = () => end();
@@ -1435,7 +1448,7 @@ const FIXED = () => isHelix() ? [] : [10, 11, 12, 13, 14, 15];
 const FLEX = () => isHelix() ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 15, 16] : [1, 2, 3, 4, 5, 6, 7, 8, 9];
 // Chain editing per unit: tested on the POD Go and the HX Effects (2026-12-02). Others when tried on a unit.
 const canEditBlocks = () => !!(pg && pg.device && catalog && fam() && /^(POD Go|HX Effects)$/.test(pg.device.name));
-const canAddBlocks = () => canEditBlocks() && !isHelix();   // the HX family's add (0x27) still to work out
+const canAddBlocks = () => canEditBlocks();   // HX: a model change into an empty slot creates the block (tested 2026-12-02)
 const fam = () => catalog && (isHelix() ? catalog.helix : catalog.podgo);
 function catEntry(model) {                         // [category id, [number, name, load, symbol]] for a model number
   for (const c of (fam() && fam().cats) || []) for (const sub of c.subs) for (const m of sub.models) if (m[0] === model) return [c.id, m];
@@ -1455,6 +1468,10 @@ function emptySlotToward(pos, dir) {               // the nearest empty position
   const order = dir < 0 ? slots.filter(p => p < pos).reverse() : slots.filter(p => p > pos);
   return order.find(p => !blocks.find(b => b.pos === p));
 }
+function otherPathSlot(pos) {                     // HX: the first empty slot in the other path of the same DSP
+  const lab = posLabel(pos), want = lab[0] + (lab[1] === 'A' ? 'B' : 'A');
+  return (pg.device.slots || []).find(p => posLabel(p).slice(0, 2) === want && !blocks.find(b => b.pos === p));
+}
 function renderActions() {
   const bar = document.getElementById('flowActions');
   if (!canEditBlocks() || selPos === null) { bar.hidden = true; return; }
@@ -1466,7 +1483,8 @@ function renderActions() {
   show('faModel', !!b && cat !== null); show('faRemove', !!b && flex); show('faAdd', !b && canAddBlocks());
   show('faLeft', !!b && emptySlotToward(selPos, -1) !== undefined); show('faRight', !!b && emptySlotToward(selPos, 1) !== undefined);
   bar.querySelectorAll('button').forEach(x => x.disabled = editing);
-  if (!b && !canAddBlocks() && !editing) document.getElementById('faMsg').textContent = `Adding blocks on the ${pg.device.name} is coming soon: for now, add them on the unit.`;
+  const other = b && isHelix() ? otherPathSlot(b.pos) : undefined;
+  show('faPath', other !== undefined); if (other !== undefined) document.getElementById('faPath').textContent = `To path ${posLabel(other)[1]}`;
   bar.hidden = false;
 }
 async function blockEdit(what, fn, keep) {        // run one edit, then read the chain again
@@ -1498,6 +1516,12 @@ const moveTo = dir => {
   selPos = to; blockEdit('Moving', () => pg.moveBlock(b.pos, to), keep);
 };
 document.getElementById('faLeft').onclick = () => moveTo(-1);
+document.getElementById('faPath').onclick = () => {
+  const b = blocks.find(x => x.pos === selPos); if (!b) return;
+  const to = otherPathSlot(b.pos); if (to === undefined) return;
+  const keep = cur && cur.live && cur.live.pos === b.pos ? to : cur && cur.live && cur.live.pos;
+  selPos = to; blockEdit('Moving', () => pg.moveBlock(b.pos, to), keep);
+};
 document.getElementById('faRight').onclick = () => moveTo(1);
 document.getElementById('faModel').onclick = () => {
   const b = blocks.find(x => x.pos === selPos); if (!b) return;
@@ -1507,10 +1531,12 @@ document.getElementById('faModel').onclick = () => {
 };
 document.getElementById('faAdd').onclick = () => {
   const pos = selPos;
-  const tmpl = blocks.find(x => FLEX().includes(catEntry(x.model)[0]));   // the new block starts as a copy of an effect, then takes its model
-  if (!tmpl) { document.getElementById('faMsg').textContent = 'Add needs at least one effect in the preset to start from.'; return; }
+  const tmpl = blocks.find(x => FLEX().includes(catEntry(x.model)[0]));   // POD Go: the new block starts as a copy of an effect, then takes its model
+  if (!tmpl && !isHelix()) { document.getElementById('faMsg').textContent = 'Add needs at least one effect in the preset to start from.'; return; }
   openPicker({ title: `Add a block at ${posLabel(pos)}`, cats: FLEX(), start: FLEX()[0], freed: 0,
-    pick: n => blockEdit('Adding', async () => { const raw = await pg.blockRaw(tmpl.pos); await pg.addBlock(pos, raw); await pg.setModel(pos, n); }, cur && cur.live && cur.live.pos) });
+    pick: n => blockEdit('Adding', async () => {
+      if (isHelix()) { await pg.setModel(pos, n); return; }   // the HX family: the unit builds the block itself
+      const raw = await pg.blockRaw(tmpl.pos); await pg.addBlock(pos, raw); await pg.setModel(pos, n); }, cur && cur.live && cur.live.pos) });
 };
 // the model picker: categories allowed in that slot, a search, and each model's DSP; models that won't fit are greyed out
 const mdDlg = document.getElementById('modelDlg');
