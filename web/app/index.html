@@ -87,7 +87,9 @@ button.ghost.small:hover:not(:disabled) { background: var(--accent); color: var(
   html.in-app { height: 100%; overflow-x: hidden; }
   .in-app body { height: 100vh; overflow-x: hidden; overflow-y: auto; box-sizing: border-box; padding-block: 30px 10px; }   /* room for the logo's crosshair under the title bar */
   .in-app .unit-pic img { width: auto; max-width: 100%; max-height: clamp(80px, 14vh, 150px); }
-  .in-app .wrap { height: 100%; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 14px; }
+  .in-app .wrap { height: 100%; grid-template-rows: auto auto auto minmax(430px, 1fr) auto; gap: 12px; }   /* never squash the pad: scroll instead */
+  .in-app .wrap > .flowpanel { grid-row: 3; } .in-app .wrap > .main { grid-row: 4; } .in-app .wrap > .morfx-foot { grid-row: 5; }
+  .in-app .flowpanel { padding: 8px 14px; } .in-app .flowpanel .panel-head { margin-bottom: 6px; } .in-app .flowpanel h2 { font-size: 16px; }
   .in-app .padbox { min-height: 260px; }   /* never smaller: a short window scrolls instead */
   .in-app .main { min-height: 0; align-items: stretch; grid-template-columns: minmax(0, 1.3fr) minmax(300px, 1fr); }
   .in-app .padpanel { min-height: 0; grid-template-rows: minmax(0, 1fr) auto; gap: 10px; padding: 12px; }
@@ -186,10 +188,15 @@ label.chk { display: flex; gap: 8px; align-items: center; font-size: 14px; color
 .p { display: grid; grid-template-columns: 92px minmax(0, 1fr) 44px; gap: 8px; align-items: center; font-size: 14px; }
 .p .bar i { background: var(--accent); }
 /* signal flow: each path's blocks in order */
-.flow { display: grid; gap: 8px; }
-.flow-row { display: grid; grid-template-columns: 26px repeat(var(--n), minmax(0, 1fr)); gap: 4px; align-items: stretch; }
+.flow { display: grid; gap: 4px; }
+.flow-dsp { display: grid; gap: 6px; }
+.flow-dsp + .flow-dsp { border-top: 1px dashed var(--rule); padding-top: 6px; }
+.flow-tools { display: flex; gap: 12px; align-items: center; }
+.flowpanel.folded .flow, .flowpanel.folded #flowHint { display: none; }
+.flowpanel.folded .panel-head { margin-bottom: 0 !important; }
+.flow-row { display: grid; grid-template-columns: 34px repeat(var(--n), minmax(0, 1fr)); gap: 5px; align-items: stretch; }
 .flow-row .lab { font: 600 11px/1 "IBM Plex Mono", monospace; color: var(--muted); align-self: center; }
-.fb { min-height: 38px; border-radius: 6px; border: 1px solid var(--rule); background: var(--night); color: var(--ink); padding: 3px 4px;
+.fb { min-height: clamp(28px, 4vh, 40px); font-size: clamp(10.5px, 0.95vw, 13px) !important; border-radius: 6px; border: 1px solid var(--rule); background: var(--night); color: var(--ink); padding: 3px 4px;
   font: 600 10.5px/1.15 "Roboto Condensed", "Arial Narrow", sans-serif; text-align: center; overflow: hidden; display: grid; place-items: center;
   word-break: break-word; cursor: pointer; }
 .fb.empty { cursor: default; border-style: dashed; opacity: 0.35; }
@@ -298,6 +305,11 @@ kbd { font: 12px var(--mono); border: 1px solid var(--rule); border-bottom-width
     </div>
   </section>
 
+  <section class="panel flowpanel" id="flowPanel" hidden>
+    <div class="panel-head"><h2>Signal flow</h2><span class="flow-tools"><span class="status" id="flowHint">Click a block to work on it</span><button type="button" class="ghost small" id="flowToggle">Hide</button></span></div>
+    <div class="flow" id="flow"></div>
+  </section>
+
   <div class="main">
     <section class="panel padpanel">
       <div class="padbox">
@@ -316,10 +328,6 @@ kbd { font: 12px var(--mono); border: 1px solid var(--rule); border-bottom-width
     </section>
 
     <div class="side">
-      <section class="panel flowpanel" id="flowPanel" hidden>
-        <div class="panel-head"><h2>Signal flow</h2><span class="status" id="flowHint">Click a block to work on it</span></div>
-        <div class="flow" id="flow"></div>
-      </section>
       <section class="panel">
         <h2>Blend</h2>
         <div class="weights" id="weights"></div>
@@ -1201,7 +1209,7 @@ async function refreshOnOff() {
 }
 // ---- signal flow: each path's positions in order; a block's name, dimmed when off; click one to work on it ----
 const flowEl = document.getElementById('flow'), flowPanel = document.getElementById('flowPanel');
-const shortName = l => String(l || '').replace(/\s*\((mono|stereo)\)\s*/gi, ' ').trim();
+const shortName = l => String(l || '').replace(/\s*\((mono|stereo)\)\s*/gi, ' ').replace(/^Cab (Mic )?(Ir_)?/i, 'Cab ').replace(/_/g, ' ').trim();
 function renderFlow() {
   if (!pg || !pg.device) { flowPanel.hidden = true; return; }
   const dev = pg.device, slots = dev.slots || [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], rows = [];
@@ -1219,15 +1227,24 @@ function renderFlow() {
     });
   }
   const selPos = cur && cur.live && cur.live.pos;
-  flowEl.innerHTML = rows.map(r => `<div class="flow-row" style="--n:${r.pos.length}"><span class="lab">${r.lab}</span>` +
+  const dsps = [...new Set(rows.map(r => r.lab.slice(0, 1)))];
+  flowEl.innerHTML = dsps.map(dk => '<div class="flow-dsp">' + rows.filter(r => r.lab.slice(0, 1) === dk).map(r => `<div class="flow-row" style="--n:${r.pos.length}"><span class="lab">${r.lab}</span>` +
     r.pos.map(p => {
       const bl = blocks.find(x => x.pos === p);
       if (!bl) return `<span class="fb empty" title="${posLabel(p)}: empty">·</span>`;
       const cls = ['fb', bl.on ? '' : 'off', bl.names ? '' : 'nopad', p === selPos ? 'sel' : ''].join(' ');
       return `<button type="button" class="${cls}" data-pos="${p}" title="${posLabel(p)} · ${escapeHtml(bl.label)}${bl.on ? '' : ' (off)'}">${escapeHtml(shortName(bl.label))}</button>`;
-    }).join('') + '</div>').join('');
+    }).join('') + '</div>').join('') + '</div>').join('');
   flowPanel.hidden = false;
 }
+// Hide / Show: folds the strip to its title, remembered on this computer
+const flowToggle = document.getElementById('flowToggle');
+function setFlowFolded(f) {
+  flowPanel.classList.toggle('folded', f); flowToggle.textContent = f ? 'Show' : 'Hide';
+  try { localStorage.setItem('morfx-flow-folded', f ? '1' : ''); } catch (e) {}
+}
+flowToggle.onclick = () => setFlowFolded(!flowPanel.classList.contains('folded'));
+try { if (localStorage.getItem('morfx-flow-folded')) setFlowFolded(true); } catch (e) {}
 flowEl.addEventListener('click', e => {
   const btn = e.target.closest('.fb[data-pos]'); if (!btn || btn.classList.contains('nopad')) return;
   const b = blocks.find(x => x.pos === +btn.dataset.pos); if (!b || !b.names) return;
